@@ -29,7 +29,7 @@
   --danger: #F87171;
   --warning: #FBBF24;
   --radius: 8px;
-  --tab-h: 40px;
+  --tab-h: 42px;
   --header-h: 76px;
   --footer-h: 36px;
   font-family: "Segoe UI", -apple-system, Roboto, Arial, sans-serif;
@@ -269,36 +269,55 @@ img {
   color: var(--accent);
 }
 
-/* Tabs */
+/* Tabs: an inset segmented card with a raised active pane and a gold rail beneath it */
 .tab-bar {
   display: flex;
+  align-items: stretch;
   height: var(--tab-h);
   flex: none;
-  background: #0A0B0E;
-  border-bottom: 1px solid rgba(41, 45, 54, 0.6);
+  margin: 14px 16px 0;
+  background: #0C0D11;
+  border: 1px solid rgba(88, 94, 108, 0.45);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 [data-theme="light"] .tab-bar {
   background: var(--header-bg);
-  border-bottom-color: var(--line);
+  border-color: var(--line);
+  box-shadow: none;
 }
 
 .tab {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0 8px;
+  gap: 9px;
+  padding: 0 10px;
   border: 0;
-  border-bottom: 3px solid transparent;
   background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
+  color: #9AA1AE;
+  font-size: 13px;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  transition: color 130ms ease, background 130ms ease;
+}
+
+/* A short cool-gray hairline between the two segments, clear of the rail */
+.tab + .tab::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 24px;
+  transform: translateY(-50%);
+  background: rgba(150, 156, 170, 0.25);
 }
 
 .tab > span {
@@ -308,27 +327,49 @@ img {
 }
 
 .tab-icon {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   flex: none;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .tab:hover {
-  color: var(--ink);
+  color: #C4C8D0;
+  background: rgba(255, 255, 255, 0.025);
 }
 
 .tab.is-active {
   color: #F3F4F6;
-  border-bottom-color: var(--accent);
+  background: linear-gradient(180deg, #1C1E24 0%, #15171C 100%);
+}
+
+.tab.is-active:hover {
+  background: linear-gradient(180deg, #1F2128 0%, #171920 100%);
+}
+
+/* The gold rail sits on the bottom edge of the active pane and glows softly */
+.tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #F0B64A 0%, #E5A235 55%, #C9821D 100%);
+  box-shadow: 0 0 10px rgba(229, 162, 53, 0.45);
 }
 
 .tab.is-active .tab-icon {
   opacity: 1;
 }
 
+[data-theme="light"] .tab {
+  color: var(--muted);
+}
+
 [data-theme="light"] .tab.is-active {
   color: var(--ink);
+  background: #FFFDF9;
 }
 
 /* Scroll area */
@@ -339,7 +380,7 @@ img {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 10px 12px 16px;
+  padding: 12px 16px 16px;
 }
 
 .view {
@@ -1517,6 +1558,14 @@ img {
 @media (max-width: 360px) {
   .header {
     padding: 10px 12px;
+  }
+
+  .tab-bar {
+    margin: 10px 12px 0;
+  }
+
+  .content {
+    padding: 12px 12px 16px;
   }
 
   .brand-divider {
