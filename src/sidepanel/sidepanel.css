@@ -188,13 +188,11 @@ img {
   height: 60px;
   object-fit: contain;
   flex-shrink: 0;
+  background: transparent;
   border: none;
   border-radius: 0;
-}
-
-/* The JPEG mark has a pure black field: lighten drops it onto the header bar in dark mode. */
-:root:not([data-theme="light"]) .brand-logo {
-  mix-blend-mode: lighten;
+  box-shadow: none;
+  mix-blend-mode: normal;
 }
 
 .brand-divider {

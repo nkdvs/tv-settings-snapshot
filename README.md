@@ -18,11 +18,13 @@ The toolbar icon opens the side panel.
 ## Brand mark
 
 `public/brand/NK-Logo-Web.png` (or `.jpg`/`.webp`) is the single brand source. `npm run build`
-renders `extension/brand/nk-logo.png` at 256 px for the 55 px header lockup (crisp at 2x) and
-regenerates all four toolbar icons — `icon16.png`, `icon32.png`, `icon48.png`, `icon128.png` — from
-the same file. The panel's gold glow art lives in `public/brand/header-bg-glow.png` and is copied to
-`extension/brand/header-bg-glow.png` by the same build; the shell paints it from the top and fades it
-into the surface behind the header, tab bar and first cards.
+renders `extension/brand/nk-logo.png` at 256 px for the header lockup and regenerates all four
+toolbar icons — `icon16.png`, `icon32.png`, `icon48.png`, `icon128.png` — from the same file. An
+opaque badge has its exterior black box converted to real alpha (border-seeded fill plus one feather
+pass), so the mark floats over the header glow; the toolbar icons place the transparent mark on a
+dark rounded tile. The panel's glow art lives in `public/brand/header-bg-glow.png` and is copied to
+`extension/brand/header-bg-glow.png` by the same build; `#shell::before` paints it from the top and
+masks it to transparent behind the header, tab bar and first cards.
 
 ## Use
 

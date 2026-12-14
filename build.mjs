@@ -1,7 +1,7 @@
 // Builds the NK618 Settings Snapshot side-panel extension into extension/.
 // One entry point per bundle: the chart content script, the service worker and the side panel.
 import { build, context } from 'esbuild'
-import { cp, mkdir, rm } from 'node:fs/promises'
+import { cp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,6 +13,12 @@ const iconSizes = [16, 32, 48, 128]
 // 256 px keeps the 55 px header mark razor sharp on Retina displays.
 const brandLogoSize = 256
 const watching = process.argv.includes('--watch')
+
+// A pixel this dark, connected to the border, is part of the exterior box rather than the mark.
+const BLACK_KEY = 28
+// Pixels just above the key are feathered once so the metallic edge carries no dark halo.
+const FEATHER_KEY = 60
+const ICON_TILE = '#0F1115'
 
 // The real NK mark lives in public/brand/. The header and the toolbar icons are both rendered
 // from that one file, so the extension never ships a placeholder.
@@ -26,6 +32,77 @@ function findLogo() {
   throw new Error(`No brand logo in ${brandDir}. Expected one of: ${logoCandidates.join(', ')}`)
 }
 
+/** True when the image already carries real transparency at its corners. */
+function cornersTransparent(data, width, height) {
+  const corners = [[0, 0], [width - 1, 0], [0, height - 1], [width - 1, height - 1]]
+  return corners.some(([x, y]) => data[(y * width + x) * 4 + 3] < 250)
+}
+
+/**
+ * Converts the exterior black box of an opaque badge into real alpha.
+ *
+ * The fill is seeded from the outer edge only, so it clears the box around the mark and never
+ * touches dark shading enclosed inside the N or K. One feather pass softens the pixels that sit
+ * against the cleared background.
+ */
+function stripExteriorBlack(data, width, height) {
+  const total = width * height
+  const cleared = new Uint8Array(total)
+  const queue = new Int32Array(total)
+  let head = 0
+  let tail = 0
+  const maxRgb = index => Math.max(data[index * 4], data[index * 4 + 1], data[index * 4 + 2])
+  const seed = index => {
+    if (cleared[index] || maxRgb(index) > BLACK_KEY) return
+    cleared[index] = 1
+    queue[tail++] = index
+  }
+  for (let x = 0; x < width; x++) {
+    seed(x)
+    seed((height - 1) * width + x)
+  }
+  for (let y = 0; y < height; y++) {
+    seed(y * width)
+    seed(y * width + width - 1)
+  }
+  while (head < tail) {
+    const index = queue[head++]
+    const x = index % width
+    const y = (index - x) / width
+    if (x > 0) seed(index - 1)
+    if (x < width - 1) seed(index + 1)
+    if (y > 0) seed(index - width)
+    if (y < height - 1) seed(index + width)
+  }
+  let removed = 0
+  for (let index = 0; index < total; index++) {
+    if (!cleared[index]) continue
+    data[index * 4 + 3] = 0
+    removed += 1
+    const x = index % width
+    const y = (index - x) / width
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+      const neighbour = ny * width + nx
+      if (cleared[neighbour]) continue
+      const brightness = maxRgb(neighbour)
+      if (brightness > FEATHER_KEY) continue
+      const alpha = Math.max(0, Math.min(255, Math.round(((brightness - 24) / 36) * 255)))
+      const offset = neighbour * 4 + 3
+      if (alpha < data[offset]) data[offset] = alpha
+    }
+  }
+  return removed
+}
+
+/** A dark rounded tile so the mark stays visible on a light toolbar as well as a dark one. */
+function iconTile(size) {
+  const radius = Math.round(size * 0.22)
+  return Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${radius}" ry="${radius}" fill="${ICON_TILE}"/></svg>`,
+  )
+}
+
 async function renderBrand(logoFile) {
   let sharp = null
   try {
@@ -37,11 +114,25 @@ async function renderBrand(logoFile) {
   const background = { r: 0, g: 0, b: 0, alpha: 0 }
   await mkdir(path.join(outDir, 'brand'), { recursive: true })
   await mkdir(path.join(outDir, 'icons'), { recursive: true })
-  await sharp(logoFile).resize(brandLogoSize, brandLogoSize, { fit: 'contain', background }).png().toFile(path.join(outDir, 'brand', 'nk-logo.png'))
+
+  const { data, info } = await sharp(logoFile)
+    .resize(brandLogoSize, brandLogoSize, { fit: 'contain', background })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const extracted = !cornersTransparent(data, info.width, info.height) && stripExteriorBlack(data, info.width, info.height) > 0
+  const markPng = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer()
+  await writeFile(path.join(outDir, 'brand', 'nk-logo.png'), markPng)
+
   for (const size of iconSizes) {
-    await sharp(logoFile).resize(size, size, { fit: 'contain', background }).png().toFile(path.join(outDir, 'icons', `icon${size}.png`))
+    const inner = Math.round(size * 0.8)
+    const mark = await sharp(markPng).resize(inner, inner, { fit: 'contain', background }).png().toBuffer()
+    await sharp(iconTile(size))
+      .composite([{ input: mark, gravity: 'center' }])
+      .png()
+      .toFile(path.join(outDir, 'icons', `icon${size}.png`))
   }
-  return logoFile
+  return { file: logoFile, extracted }
 }
 
 async function copyStatic() {
@@ -72,10 +163,11 @@ const buildOptions = {
 
 await rm(outDir, { recursive: true, force: true })
 await copyStatic()
-const logo = await renderBrand(findLogo())
-console.log(`Brand source: ${path.relative(root, logo)}`)
-console.log(`Brand mark: extension/brand/nk-logo.png (${brandLogoSize}x${brandLogoSize})`)
-console.log(`Toolbar icons: ${iconSizes.map(size => `extension/icons/icon${size}.png`).join(', ')} (regenerated from ${path.basename(logo)})`)
+const brand = await renderBrand(findLogo())
+console.log(`Brand source: ${path.relative(root, brand.file)}`)
+console.log(`Brand mark: extension/brand/nk-logo.png (${brandLogoSize}x${brandLogoSize}, ${brand.extracted ? 'exterior black box cleared to alpha' : 'source alpha kept'})`)
+console.log(`Toolbar icons: ${iconSizes.map(size => `extension/icons/icon${size}.png`).join(', ')} (mark on a ${ICON_TILE} rounded tile)`)
+console.log(`Toolbar icons source: ${path.basename(brand.file)}`)
 
 if (watching) {
   const ctx = await context(buildOptions)
