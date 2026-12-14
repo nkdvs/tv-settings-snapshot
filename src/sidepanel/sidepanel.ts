@@ -6,6 +6,7 @@ import {
   PRESETS_KEY,
   PREFS_KEY,
   addPreset,
+  appendTags,
   createPreset,
   deletePreset,
   diffSettings,
@@ -18,6 +19,7 @@ import {
   sanitizePrefs,
   scriptNames,
   setPinned,
+  tagColorClass,
   updatePreset,
   type Prefs,
   type Preset,
@@ -27,8 +29,8 @@ import {
 import type {
   Command,
   DiffRow,
-  DialogStatus,
   Reply,
+  ReplyErrorCode,
   TesterMetricKey,
   TesterMetrics,
   WriteSummary,
@@ -51,6 +53,7 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 
 const el = {
   shell: byId<HTMLDivElement>('shell'),
+  brandLogo: byId<HTMLImageElement>('brand-logo'),
   gear: byId<HTMLButtonElement>('gear'),
   tabImport: byId<HTMLButtonElement>('tab-import'),
   tabPresets: byId<HTMLButtonElement>('tab-presets'),
@@ -62,19 +65,16 @@ const el = {
   toastText: byId('toast-text'),
   toastClose: byId<HTMLButtonElement>('toast-close'),
   version: byId('version'),
-  dialogDot: byId('dialog-dot'),
-  dialogState: byId('dialog-state'),
-  refreshStatus: byId<HTMLButtonElement>('refresh-status'),
   scriptTitle: byId('script-title'),
   colorNote: byId('color-note'),
-  inputCount: byId('input-count'),
   exportCsv: byId<HTMLButtonElement>('export-csv'),
   importCsv: byId<HTMLButtonElement>('import-csv'),
   loadDiff: byId<HTMLDetailsElement>('load-diff'),
   loadDiffSummary: byId('load-diff-summary'),
   loadDiffList: byId('load-diff-list'),
   presetName: byId<HTMLInputElement>('preset-name'),
-  presetTags: byId<HTMLInputElement>('preset-tags'),
+  tagChips: byId<HTMLDivElement>('tag-chips'),
+  tagInput: byId<HTMLInputElement>('tag-input'),
   attach: byId<HTMLInputElement>('attach-results'),
   attachHelp: byId('attach-help'),
   savePreset: byId<HTMLButtonElement>('save-preset'),
@@ -134,9 +134,14 @@ const METRIC_LABELS: ReadonlyArray<readonly [TesterMetricKey, string]> = [
 
 const live = typeof chrome !== 'undefined' && Boolean(chrome.tabs) && Boolean(chrome.runtime?.id)
 
+/**
+ * Today's panel is active-by-default: every action reads the chart on click and warns in place when
+ * there is nothing to read. Nothing is polled and nothing is disabled up front.
+ */
+const MISSING_DIALOG_HINT = "Open an indicator's settings window (⚙) on your TradingView chart first."
+
 let prefs: Prefs = { ...DEFAULT_PREFS }
 let presets: Preset[] = []
-let status: DialogStatus = { dialogOpen: false, scriptTitle: null, inputCount: 0, colorCount: 0 }
 let chartTab = false
 let view: ViewName = 'import'
 let lastTab: 'import' | 'presets' = 'import'
@@ -148,6 +153,8 @@ let diffPresetId: string | null = null
 let toastTimer: number | undefined
 let clearTimer: number | undefined
 let clearArmed = false
+let tagDraft: string[] = []
+const expandedPresets = new Set<string>()
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -195,8 +202,40 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-function splitTags(value: string): string[] {
-  return value.split(',').map(tag => tag.trim()).filter(Boolean)
+/* ---------------------------------------------------------------- tags */
+
+function renderTagInput(): void {
+  el.tagChips.querySelectorAll('.chip').forEach(chip => chip.remove())
+  el.tagChips.insertAdjacentHTML(
+    'afterbegin',
+    tagDraft.map((tag, index) => `<span class="chip ${tagColorClass(index)}">${esc(tag)}<button class="chip-x" type="button" data-tag-index="${index}" title="Remove ${esc(tag)}" aria-label="Remove ${esc(tag)}">×</button></span>`).join(''),
+  )
+}
+
+/** Adds one or more comma-separated labels, ignoring blank and case-insensitive duplicates. */
+function addTags(raw: string): number {
+  const result = appendTags(tagDraft, raw)
+  tagDraft = result.tags
+  if (result.full) showToast('That preset already holds the maximum number of tags.', 'warn')
+  return result.added
+}
+
+/** Commits whatever is still sitting in the text box, so nothing typed is lost on save. */
+function commitTagText(): void {
+  const pending = el.tagInput.value
+  if (!pending.trim()) {
+    el.tagInput.value = ''
+    return
+  }
+  addTags(pending)
+  el.tagInput.value = ''
+  renderTagInput()
+}
+
+function resetTagInput(): void {
+  tagDraft = []
+  el.tagInput.value = ''
+  renderTagInput()
 }
 
 /* ---------------------------------------------------------------- storage */
@@ -220,14 +259,30 @@ async function activeTab(): Promise<chrome.tabs.Tab | null> {
 }
 
 async function send(command: Command): Promise<Reply> {
-  if (!live) return { ok: false, error: 'Preview mode has no chart connection.' }
+  if (!live) return { ok: false, error: MISSING_DIALOG_HINT, code: 'no-dialog' }
   try {
     const tab = await activeTab()
-    if (!tab?.id) return { ok: false, error: 'No chart tab is active.' }
+    if (!tab?.id) return { ok: false, error: MISSING_DIALOG_HINT, code: 'no-dialog' }
     return (await chrome.tabs.sendMessage(tab.id, command)) as Reply
   } catch {
-    return { ok: false, error: 'The chart tab did not answer. Reload the TradingView page, then try again.' }
+    return { ok: false, error: MISSING_DIALOG_HINT, code: 'no-dialog' }
   }
+}
+
+/** A failed read is a hint, never a disabled control: the panel stays live and says what to do. */
+function reportFailure(reply: { error: string; code?: ReplyErrorCode }): void {
+  if (reply.code === 'no-dialog' || reply.code === 'no-inputs') showToast(reply.error, 'warn')
+  else showToast(reply.error, 'error')
+}
+
+/** One read per completed action, so the inline title reflects the window that was just touched. */
+async function syncScriptTitle(): Promise<void> {
+  const reply = await send({ kind: 'status' })
+  if (!reply.ok || !('status' in reply)) return
+  const info = reply.status
+  if (info.dialogOpen) el.scriptTitle.textContent = info.scriptTitle ?? 'Untitled script'
+  el.colorNote.hidden = info.colorCount === 0
+  el.colorNote.textContent = info.colorCount ? `${plural(info.colorCount, 'color picker')} skipped` : ''
 }
 
 /* ---------------------------------------------------------------- view */
@@ -271,29 +326,8 @@ function updateAttachHelp(): void {
 /* ---------------------------------------------------------------- rendering */
 
 function renderAll(): void {
-  renderStatus()
   renderPresets()
   renderStorage()
-}
-
-function renderStatus(): void {
-  const connected = chartTab
-  const open = connected && status.dialogOpen
-  el.dialogState.textContent = !connected ? 'No chart tab' : status.dialogOpen ? 'Dialog open' : 'No dialog'
-  el.dialogDot.className = `dot ${open ? 'dot-open' : 'dot-idle'}`
-  el.scriptTitle.textContent = status.dialogOpen
-    ? status.scriptTitle ?? 'Untitled script'
-    : connected
-      ? 'No settings window open'
-      : 'No chart tab'
-  el.inputCount.textContent = plural(status.inputCount, 'input')
-  el.colorNote.hidden = status.colorCount === 0
-  el.colorNote.textContent = status.colorCount
-    ? `${plural(status.colorCount, 'color picker')} skipped`
-    : ''
-  el.exportCsv.disabled = !status.dialogOpen
-  el.importCsv.disabled = !status.dialogOpen
-  el.savePreset.disabled = !status.dialogOpen
 }
 
 function renderPresets(): void {
@@ -319,26 +353,33 @@ function renderPresets(): void {
   }
 }
 
+function briefMetrics(results: PresetResults): string {
+  const net = results.metrics.netProfit
+  const maxDd = results.metrics.maxDd
+  if (!net && !maxDd) return ''
+  const parts: string[] = []
+  if (net) parts.push(`<span class="brief-net">${esc(net)}</span>`)
+  if (maxDd) parts.push(`<span class="brief-dd">${esc(maxDd)}</span>`)
+  return `[ ${parts.join(' / ')} ]`
+}
+
 function presetCard(preset: Preset): string {
-  const tags = preset.tags.map(tag => `<span class="tag">${esc(tag)}</span>`).join('')
+  const open = expandedPresets.has(preset.id)
   const results = preset.results
   const metrics = results !== undefined && Object.keys(results.metrics).length > 0
+  const brief = !open && metrics && results ? briefMetrics(results) : ''
+  const tags = preset.tags.map((tag, index) => `<span class="tag ${tagColorClass(index)}">${esc(tag)}</span>`).join('')
   const well = metrics && results
     ? `<div class="metrics">${METRIC_LABELS.map(([key, label]) => `<div class="metric"><span class="metric-k">${label}</span><span class="metric-v">${esc(results.metrics[key] ?? '—')}</span></div>`).join('')}</div>
        <div class="results-source"><span>${sourceLabel(results)} · ${relative(results.capturedAt)}</span><span class="source-actions"><button class="icon-btn" type="button" data-act="capture" title="Capture tester results" aria-label="Capture tester results">↻</button><button class="icon-btn" type="button" data-act="edit-results" title="Edit results" aria-label="Edit results">✎</button></span></div>`
     : `<div class="capture-bar"><button class="capture-btn" type="button" data-act="capture">+ Capture tester results</button><button class="capture-btn" type="button" data-act="paste">Enter / Paste</button></div>`
   const notes = preset.notes ? `<p class="preset-notes">${esc(preset.notes)}</p>` : ''
-  return `<article class="preset${preset.pinned ? ' is-pinned' : ''}" data-id="${esc(preset.id)}">
+  return `<article class="preset${preset.pinned ? ' is-pinned' : ''}${open ? ' is-open' : ''}" data-id="${esc(preset.id)}">
     <div class="preset-head">
       <button class="star${preset.pinned ? ' is-pinned' : ''}" type="button" data-act="pin" title="${preset.pinned ? 'Unpin' : 'Pin'}" aria-label="${preset.pinned ? 'Unpin' : 'Pin'}">${preset.pinned ? '★' : '☆'}</button>
-      <div class="preset-title">
-        <div class="preset-name">${esc(preset.name)}</div>
-        <div class="preset-meta">
-          <span class="pill">${esc(preset.scriptTitle)}</span>
-          ${tags}
-          <span class="rel">${relative(preset.updatedAt)}</span>
-        </div>
-      </div>
+      <button class="preset-title" type="button" data-act="toggle" aria-expanded="${open}" title="${esc(preset.name)}"><span class="preset-name">${esc(preset.name)}</span></button>
+      ${brief ? `<span class="preset-brief" title="Net profit / max drawdown">${brief}</span>` : ''}
+      <button class="chev" type="button" data-act="toggle" aria-expanded="${open}" title="${open ? 'Collapse' : 'Expand'} preset details" aria-label="${open ? 'Collapse' : 'Expand'} preset details">${open ? '▾' : '▸'}</button>
       <button class="menu-btn" type="button" data-act="menu" title="More" aria-label="More actions">⋮</button>
     </div>
     <div class="preset-menu" hidden>
@@ -347,16 +388,21 @@ function presetCard(preset: Preset): string {
       <button class="menu-item" type="button" data-act="export">Export CSV</button>
       <button class="menu-item danger" type="button" data-act="delete">Delete</button>
     </div>
-    <div class="preset-body">
+    <div class="preset-strip">
+      <span class="pill script-pill">${esc(preset.scriptTitle)}</span>
+      ${tags}
+      <span class="strip-actions">
+        <button class="btn btn-gold btn-xs" type="button" data-act="apply">Apply</button>
+        <button class="btn btn-secondary btn-xs" type="button" data-act="diff">Diff</button>
+      </span>
+    </div>
+    <div class="preset-drawer"${open ? '' : ' hidden'}>
       ${well}
       ${notes}
-      <div class="preset-actions">
-        <button class="btn btn-gold" type="button" data-act="apply">Apply</button>
-        <button class="btn btn-secondary" type="button" data-act="diff">Diff</button>
-      </div>
-      <div class="confirm" hidden><p class="confirm-text"></p><div class="btn-row"><button class="btn btn-gold" type="button" data-act="apply-force">Apply anyway</button><button class="btn btn-secondary" type="button" data-act="apply-cancel">Cancel</button></div></div>
-      <div class="delete-confirm" hidden><p>Delete “${esc(preset.name)}”? This cannot be undone.</p><div class="btn-row"><button class="btn btn-danger" type="button" data-act="delete-yes">Delete</button><button class="btn btn-secondary" type="button" data-act="delete-no">Cancel</button></div></div>
+      <span class="preset-time">Saved ${relative(preset.updatedAt)}</span>
     </div>
+    <div class="confirm" hidden><p class="confirm-text"></p><div class="btn-row"><button class="btn btn-gold" type="button" data-act="apply-force">Apply anyway</button><button class="btn btn-secondary" type="button" data-act="apply-cancel">Cancel</button></div></div>
+    <div class="delete-confirm" hidden><p>Delete “${esc(preset.name)}”? This cannot be undone.</p><div class="btn-row"><button class="btn btn-danger" type="button" data-act="delete-yes">Delete</button><button class="btn btn-secondary" type="button" data-act="delete-no">Cancel</button></div></div>
   </article>`
 }
 
@@ -369,23 +415,6 @@ function sourceLabel(results: PresetResults): string {
 function renderStorage(): void {
   const bytes = new Blob([JSON.stringify({ schema: 1, presets })]).size
   el.storageSummary.textContent = `${plural(presets.length, 'preset')} · ${formatBytes(bytes)} used (10 MB local quota)`
-}
-
-/* ---------------------------------------------------------------- status */
-
-async function refreshStatus(): Promise<void> {
-  if (!live) return
-  const tab = await activeTab().catch(() => null)
-  chartTab = Boolean(tab?.id)
-  if (!chartTab) {
-    status = { dialogOpen: false, scriptTitle: null, inputCount: 0, colorCount: 0 }
-    renderStatus()
-    return
-  }
-  const reply = await send({ kind: 'status' })
-  if (reply.ok && 'status' in reply) status = reply.status
-  else status = { dialogOpen: false, scriptTitle: null, inputCount: 0, colorCount: 0 }
-  renderStatus()
 }
 
 /* ---------------------------------------------------------------- import / export */
@@ -402,12 +431,17 @@ function showImportDiff(summary: WriteSummary): void {
 
 async function exportSnapshot(): Promise<void> {
   const reply = await send({ kind: 'exportCsv' })
-  if (!reply.ok || !('csv' in reply)) {
-    showToast(reply.ok ? 'The export came back empty.' : reply.error, 'error')
+  if (!reply.ok) {
+    reportFailure(reply)
+    return
+  }
+  if (!('csv' in reply)) {
+    showToast('The export came back empty.', 'error')
     return
   }
   downloadText(reply.name, reply.csv)
   showToast(`Exported ${plural(reply.count, 'setting')} to ${reply.name}.`, 'ok')
+  await syncScriptTitle()
 }
 
 async function importSnapshot(): Promise<void> {
@@ -420,8 +454,12 @@ async function importSnapshot(): Promise<void> {
   }
   if (text === null) return
   const reply = await send({ kind: 'importCsv', csv: text })
-  if (!reply.ok || !('applied' in reply)) {
-    showToast(reply.ok ? 'The import came back empty.' : reply.error, 'error')
+  if (!reply.ok) {
+    reportFailure(reply)
+    return
+  }
+  if (!('applied' in reply)) {
+    showToast('The import came back empty.', 'error')
     return
   }
   const message = reply.missing.length
@@ -429,16 +467,13 @@ async function importSnapshot(): Promise<void> {
     : `Loaded ${reply.applied} of ${reply.total} settings · click OK on the chart to apply.`
   showToast(message, reply.missing.length ? 'warn' : 'ok')
   if (prefs.showDiffSummary) showImportDiff(reply)
-  await refreshStatus()
+  await syncScriptTitle()
 }
 
 /* ---------------------------------------------------------------- presets */
 
 async function savePreset(): Promise<void> {
-  if (!status.dialogOpen) {
-    showToast('Open a settings window first.', 'warn')
-    return
-  }
+  commitTagText()
   const name = el.presetName.value.trim()
   if (!name) {
     el.presetName.focus()
@@ -447,8 +482,12 @@ async function savePreset(): Promise<void> {
   }
   const attach = el.attach.checked
   const reply = await send({ kind: 'readForPreset', attachResults: attach })
-  if (!reply.ok || !('tester' in reply)) {
-    showToast(reply.ok ? 'The settings window returned nothing.' : reply.error, 'error')
+  if (!reply.ok) {
+    reportFailure(reply)
+    return
+  }
+  if (!('tester' in reply)) {
+    showToast('The settings window returned nothing.', 'error')
     return
   }
   let results: PresetResults | undefined
@@ -464,15 +503,16 @@ async function savePreset(): Promise<void> {
       name,
       scriptTitle: reply.status.scriptTitle ?? 'Unknown script',
       settings: reply.settings,
-      tags: splitTags(el.presetTags.value),
+      tags: [...tagDraft],
       results,
     })
     presets = addPreset(presets, preset)
     await persistPresets()
     el.presetName.value = ''
-    el.presetTags.value = ''
+    resetTagInput()
     renderAll()
     showToast(`Saved “${preset.name}”.`, 'ok')
+    el.scriptTitle.textContent = reply.status.scriptTitle ?? el.scriptTitle.textContent
   } catch (err) {
     showToast(errorText(err), 'error')
   }
@@ -501,7 +541,7 @@ async function applyPresetToDialog(preset: Preset, force: boolean): Promise<bool
   const reply = await send({ kind: 'applyPreset', settings: preset.settings, scriptTitle: preset.scriptTitle, force })
   if (!reply.ok) {
     if (reply.needsConfirm) showMismatch(preset, reply.currentTitle ?? 'another script')
-    else showToast(reply.error, 'error')
+    else reportFailure(reply)
     return false
   }
   if (!('applied' in reply)) {
@@ -513,14 +553,18 @@ async function applyPresetToDialog(preset: Preset, force: boolean): Promise<bool
     : `Filled ${reply.applied} of ${reply.total} settings · click OK on the chart to apply.`
   showToast(message, reply.missing.length ? 'warn' : 'ok')
   if (prefs.showDiffSummary) showImportDiff(reply)
-  await refreshStatus()
+  await syncScriptTitle()
   return true
 }
 
 async function captureForPreset(preset: Preset): Promise<void> {
   const reply = await send({ kind: 'captureTester' })
-  if (!reply.ok || !('summary' in reply)) {
-    showToast(reply.ok ? 'The tester read came back empty.' : reply.error, 'error')
+  if (!reply.ok) {
+    reportFailure(reply)
+    return
+  }
+  if (!('summary' in reply)) {
+    showToast('The tester read came back empty.', 'error')
     return
   }
   const summary = reply.summary
@@ -601,9 +645,11 @@ function extractFromPaste(): void {
 
 /* ---------------------------------------------------------------- diff */
 
-function openDiff(preset: Preset, target?: string): void {
+async function openDiff(preset: Preset, target?: string): Promise<void> {
   diffPresetId = preset.id
   el.diffTitle.textContent = `Diff · ${preset.name}`
+  const tab = await activeTab().catch(() => null)
+  chartTab = Boolean(tab?.id)
   const options: string[] = []
   if (chartTab) options.push('<option value="dialog">Open dialog</option>')
   for (const other of presets) {
@@ -643,7 +689,7 @@ async function renderDiff(): Promise<void> {
     if (!reply.ok || !('settings' in reply)) {
       el.diffList.innerHTML = ''
       el.diffEmpty.hidden = false
-      el.diffEmpty.textContent = reply.ok ? 'The settings window returned nothing.' : reply.error
+      el.diffEmpty.textContent = reply.ok ? 'The settings window returned nothing.' : reply.code === 'no-dialog' ? MISSING_DIALOG_HINT : reply.error
       el.applyDiff.disabled = true
       el.applyDiff.textContent = 'Apply 0 changes'
       return
@@ -714,6 +760,9 @@ function readSettingsControls(): void {
 /* ---------------------------------------------------------------- events */
 
 function wire(): void {
+  el.brandLogo.addEventListener('error', () => {
+    el.brandLogo.hidden = true
+  })
   el.gear.addEventListener('click', () => {
     if (view === 'settings') setView(lastTab)
     else {
@@ -729,11 +778,36 @@ function wire(): void {
     lastTab = 'presets'
     setView('presets')
   })
-  el.refreshStatus.addEventListener('click', () => void refreshStatus())
   el.exportCsv.addEventListener('click', () => void exportSnapshot())
   el.importCsv.addEventListener('click', () => void importSnapshot())
   el.savePreset.addEventListener('click', () => void savePreset())
   el.attach.addEventListener('change', updateAttachHelp)
+  el.tagChips.addEventListener('click', event => {
+    const chip = (event.target as HTMLElement).closest<HTMLElement>('[data-tag-index]')
+    if (!chip) {
+      el.tagInput.focus()
+      return
+    }
+    const index = Number(chip.dataset.tagIndex)
+    if (Number.isInteger(index)) tagDraft.splice(index, 1)
+    renderTagInput()
+    el.tagInput.focus()
+  })
+  el.tagInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault()
+      commitTagText()
+      return
+    }
+    if (event.key === 'Backspace' && el.tagInput.value === '' && tagDraft.length) {
+      event.preventDefault()
+      tagDraft.pop()
+      renderTagInput()
+    }
+  })
+  el.tagInput.addEventListener('input', () => {
+    if (el.tagInput.value.includes(',')) commitTagText()
+  })
   el.presetSearch.addEventListener('input', () => {
     searchQuery = el.presetSearch.value
     renderPresets()
@@ -749,7 +823,6 @@ function wire(): void {
   el.saveCurrent.addEventListener('click', () => {
     setView('import')
     el.presetName.focus()
-    void refreshStatus()
     showToast('Name the preset, then choose Save preset.', 'ok')
   })
   el.resultsClose.addEventListener('click', closeResultsEditor)
@@ -805,6 +878,10 @@ function wire(): void {
     if (act === 'menu') {
       const menu = card.querySelector<HTMLElement>('.preset-menu')
       if (menu) menu.hidden = !menu.hidden
+    } else if (act === 'toggle') {
+      if (expandedPresets.has(preset.id)) expandedPresets.delete(preset.id)
+      else expandedPresets.add(preset.id)
+      renderPresets()
     } else if (act === 'pin') {
       presets = setPinned(presets, preset.id, !preset.pinned)
       void persistPresets()
@@ -825,6 +902,7 @@ function wire(): void {
       if (strip) strip.hidden = false
     } else if (act === 'delete-yes') {
       presets = deletePreset(presets, preset.id)
+      expandedPresets.delete(preset.id)
       void persistPresets()
       renderPresets()
       showToast('Preset deleted.', 'ok')
@@ -846,7 +924,7 @@ function wire(): void {
       const strip = card.querySelector<HTMLElement>('.confirm')
       if (strip) strip.hidden = true
     } else if (act === 'diff') {
-      openDiff(preset)
+      void openDiff(preset)
     }
   })
   document.addEventListener('click', event => {
@@ -896,12 +974,12 @@ function startRename(card: HTMLElement, preset: Preset): void {
 interface PreviewState {
   view?: ViewName
   chartTab?: boolean
-  status?: Partial<DialogStatus>
   presets?: Preset[]
   prefs?: Partial<Prefs>
   toast?: string
   toastKind?: ToastKind
   lastImport?: WriteSummary
+  expanded?: string[]
   results?: { presetId?: string | null; banner?: string; metrics?: TesterMetrics; notes?: string }
   diff?: { presetId?: string | null; rows?: DiffRow[] }
 }
@@ -931,8 +1009,9 @@ function applyPreview(patch: PreviewState): void {
   diffPresetId = null
   if (patch.prefs) prefs = sanitizePrefs({ ...prefs, ...patch.prefs })
   if (patch.presets) presets = patch.presets
-  if (patch.status) status = { ...status, ...patch.status }
   if (patch.chartTab !== undefined) chartTab = patch.chartTab
+  expandedPresets.clear()
+  for (const id of patch.expanded ?? []) expandedPresets.add(id)
   applyPrefs()
   syncSettingsControls()
   renderAll()
@@ -957,6 +1036,7 @@ function renderVersion(): void {
 
 wire()
 renderVersion()
+renderTagInput()
 applyPrefs()
 syncSettingsControls()
 renderAll()
@@ -975,15 +1055,6 @@ if (live) {
     applyPrefs()
     syncSettingsControls()
     renderAll()
-    chrome.tabs.onActivated.addListener(() => void refreshStatus())
-    chrome.tabs.onUpdated.addListener((_tabId, info) => {
-      if (info.status === 'complete') void refreshStatus()
-    })
-    chrome.windows?.onFocusChanged.addListener(() => void refreshStatus())
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) void refreshStatus()
-    })
-    await refreshStatus()
   })()
 } else {
   window.__nk618Preview = { render: applyPreview, show: setView }

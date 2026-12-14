@@ -17,20 +17,23 @@ The toolbar icon opens the side panel.
 
 ## Brand mark
 
-Drop `NK-Logo-Web.png`, `NK-Logo-Web.jpg` or `NK-Logo-Web.webp` into `public/brand/` and rebuild.
-`build.mjs` detects the first one it finds, writes `extension/brand/nk-logo.png` and regenerates the
-four toolbar icons from the same file. Until one is present, `public/brand/nk-placeholder.svg` is
-used.
+`public/brand/NK-Logo-Web.png` (or `.jpg`/`.webp`) is the single brand source. `npm run build`
+renders `extension/brand/nk-logo.png` at 256 px for the 55 px header lockup (crisp at 2x) and
+regenerates all four toolbar icons — `icon16.png`, `icon32.png`, `icon48.png`, `icon128.png` — from
+the same file. The build log names the source it used; there is no placeholder fallback.
 
 ## Use
 
 - **Import / Export** — reads the open settings window, downloads a `Name,Value` CSV, or loads a CSV
   back into the window. Import only fills the fields; click OK on the chart to apply.
 - **Presets** — saves the current settings locally, with tags, pinning, filtering, diffs and optional
-  tester results. Applying a preset fills the open window and leaves it open for review.
+  tester results. Each row stays compact: script and fixed-order coloured tags on one strip, a brief
+  net-profit / max-drawdown badge while collapsed, and the full five-metric well in the drawer.
 - **Settings** (gear) — theme, compact cards, capture defaults, storage backup and the edition card.
 
-Nothing is submitted automatically. The content script adds no window or stylesheet to TradingView.
+Every action is active by default and reads the chart on click. With no settings window open the
+panel warns in place instead of disabling anything; nothing is polled and nothing is submitted
+automatically. The content script adds no window or stylesheet to TradingView.
 
 ## Verify
 
@@ -39,6 +42,7 @@ npm run typecheck
 npm test
 ```
 
-`verify/fake-sidepanel.html` previews the built panel at 360 px with six scenarios.
+`verify/fake-sidepanel.html` previews the built panel at 320, 380 and 560 px with seven scenarios,
+including the missing-dialog warning raised by clicking **Export CSV**.
 `verify/fake-tradingview.html` is a fake settings window and report strip for smoke-testing the built
 content script.

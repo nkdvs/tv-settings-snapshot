@@ -9,9 +9,9 @@
   <div class="shell" id="shell">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-mark" src="../brand/nk-logo.png" alt="NK618" />
+        <img id="brand-logo" class="brand-logo" src="../brand/nk-logo.png" alt="NK618" width="55" height="55" />
         <div class="brand-text">
-          <div class="brand-name"><span class="brand-nk">NK</span><span class="brand-618">618</span></div>
+          <div class="brand-name"><span class="brand-nk">NK</span><span class="brand-num">618</span></div>
           <div class="brand-sub">Settings Snapshot</div>
         </div>
       </div>
@@ -29,20 +29,17 @@
           <div class="card-head">
             <span class="card-icon">⚙</span>
             <h2>Active Settings Window</h2>
-            <span class="state"><span id="dialog-dot" class="dot dot-idle"></span><span id="dialog-state">No chart tab</span></span>
-            <button id="refresh-status" class="icon-btn" type="button" title="Refresh" aria-label="Refresh">↻</button>
           </div>
           <div class="card-body">
             <div class="script-row">
               <div class="script-copy">
-                <div id="script-title" class="script-title">No settings window</div>
+                <div id="script-title" class="script-title">Settings read on click</div>
                 <div id="color-note" class="muted-note" hidden></div>
               </div>
-              <span id="input-count" class="badge">0 inputs</span>
             </div>
             <div class="btn-row">
-              <button id="export-csv" class="btn btn-gold" type="button" disabled>Export CSV</button>
-              <button id="import-csv" class="btn btn-secondary" type="button" disabled>Import CSV</button>
+              <button id="export-csv" class="btn btn-gold" type="button">Export CSV</button>
+              <button id="import-csv" class="btn btn-secondary" type="button">Import CSV</button>
             </div>
             <p class="safe-note">Fills open dialog only · Click OK on chart to apply.</p>
             <details id="load-diff" class="diff-strip" hidden>
@@ -61,9 +58,12 @@
             <label class="field">Preset name
               <input id="preset-name" type="text" maxlength="80" placeholder="Guarded Accumulation · 4H" />
             </label>
-            <label class="field">Tags (optional)
-              <input id="preset-tags" type="text" placeholder="4H, Guarded, Gold" />
-            </label>
+            <div class="field">
+              <span>Tags (optional)</span>
+              <div id="tag-chips" class="tag-input">
+                <input id="tag-input" class="tag-entry" type="text" placeholder="4H, Guarded, Gold" autocomplete="off" spellcheck="false" aria-label="Add a tag, then press Enter or comma" />
+              </div>
+            </div>
             <label class="check-row"><input id="attach-results" type="checkbox" /><span>Attach Strategy Tester results</span></label>
             <p id="attach-help" class="help">Reads headline tester metrics once when saving. Falls back softly to manual entry if TradingView's layout changes.</p>
             <button id="save-preset" class="btn btn-gold btn-block" type="button">Save preset</button>

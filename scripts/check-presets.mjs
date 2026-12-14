@@ -57,6 +57,23 @@ assert.equal(alpha.createdAt, 1000)
 assert.equal(alpha.settings.length, base.length)
 assert.throws(() => lib.createPreset({ name: '  ', scriptTitle: 'x', settings: [] }), /needs a name/)
 
+// Fixed-order tag colours and the chip-input helper share one palette.
+assert.equal(lib.TAG_COLORS, 6)
+assert.deepEqual(
+  [0, 1, 2, 3, 4, 5, 6, 11].map(index => lib.tagColorClass(index)),
+  ['tag-c0', 'tag-c1', 'tag-c2', 'tag-c3', 'tag-c4', 'tag-c5', 'tag-c0', 'tag-c5'],
+  'a tag colour is decided by position and cycles every six',
+)
+assert.equal(lib.tagColorClass(-1), 'tag-c5', 'a negative index still lands inside the palette')
+assert.deepEqual(lib.appendTags([], '4H'), { tags: ['4H'], added: 1, full: false })
+const appended = lib.appendTags(['4H'], ' 4h , Gold ,')
+assert.deepEqual(appended.tags, ['4H', 'Gold'], 'a duplicate label is ignored regardless of case')
+assert.equal(appended.added, 1)
+const fullTags = lib.appendTags(Array.from({ length: 12 }, (_, index) => `t${index}`), 'overflow')
+assert.equal(fullTags.tags.length, 12, 'the tag limit holds')
+assert.equal(fullTags.added, 0)
+assert.equal(fullTags.full, true, 'a dropped label is reported rather than silently lost')
+
 let list = lib.addPreset([], alpha)
 assert.equal(list.length, 1)
 list = lib.renamePreset(list, 'p-alpha', 'Alpha 2', 2000)
@@ -161,5 +178,5 @@ assert.notEqual(pasteMutation, source, 'probe 2 could not find the quick-paste r
 const mutatedPaste = await bundleSource(pasteMutation, 'mutated-paste')
 assert.deepEqual(mutatedPaste.parseQuickPasteResults(pasted), {}, 'probe 2 was not caught by the extraction assertion')
 
-console.log('Presets: schema, CRUD, occurrence diff, five sorts, pack merge, quick paste and two mutation probes hold')
+console.log('Presets: schema, CRUD, tag palette, occurrence diff, five sorts, pack merge, quick paste and two mutation probes hold')
 for (const dir of workspaces) await rm(dir, { recursive: true, force: true })

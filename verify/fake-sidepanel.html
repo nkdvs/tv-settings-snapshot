@@ -5,27 +5,35 @@
   <title>NK618 side panel preview</title>
   <style>
     :root { color-scheme: dark; font-family: "Segoe UI", Arial, sans-serif; }
-    body { margin: 0; padding: 16px; background: #060607; color: #e8e8ec; }
+    body { margin: 0; padding: 16px; background: #0B0C0E; color: #F3F4F6; }
     h1 { margin: 0 0 4px; font-size: 15px; }
-    p { margin: 0 0 12px; color: #a4a4ad; font-size: 12px; }
-    .bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; max-width: 360px; }
-    button { padding: 7px 9px; border: 1px solid #34343a; border-radius: 6px; background: #17171b; color: #f3f3f5; font-size: 11px; cursor: pointer; }
-    button:hover { border-color: #e5a235; }
-    #status { min-height: 16px; margin-bottom: 8px; color: #e5a235; font-size: 11px; }
-    iframe { width: 360px; height: 900px; border: 1px solid #2c2c31; border-radius: 8px; background: #050506; }
+    p { margin: 0 0 12px; color: #8E95A3; font-size: 12px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; max-width: 360px; }
+    .widths { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; max-width: 360px; }
+    button { padding: 7px 9px; border: 1px solid #363B47; border-radius: 6px; background: #21242C; color: #F3F4F6; font-size: 11px; cursor: pointer; }
+    button:hover { border-color: #E5A235; }
+    button.is-active { border-color: #E5A235; color: #E5A235; }
+    #status { min-height: 16px; margin-bottom: 8px; color: #E5A235; font-size: 11px; }
+    iframe { width: 380px; height: 900px; border: 1px solid #292D36; border-radius: 8px; background: #0B0C0E; }
     .wrap { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
-    code { color: #e5a235; }
+    code { color: #E5A235; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div>
       <h1>NK618 panel preview</h1>
-      <p>Loads the built panel in a 360 px frame. Run <code>npm run build</code> first.</p>
+      <p>Loads the built panel in a resizable frame. Run <code>npm run build</code> first. In preview mode the chart is never connected, so clicking <code>Export CSV</code> raises the in-panel warning instead of disabling the button.</p>
+      <div class="widths" id="widths">
+        <button type="button" data-width="320">320 px</button>
+        <button type="button" data-width="380" class="is-active">380 px</button>
+        <button type="button" data-width="560">560 px</button>
+      </div>
       <div class="bar">
-        <button data-scenario="import-open">Tab 1 Open</button>
-        <button data-scenario="import-no-dialog">Tab 1 No Dialog</button>
-        <button data-scenario="presets">Tab 2 Presets</button>
+        <button data-scenario="import-warn">Tab 1 · Warn on Export</button>
+        <button data-scenario="import-open">Tab 1 · After import</button>
+        <button data-scenario="presets">Tab 2 · Presets</button>
+        <button data-scenario="presets-expanded">Tab 2 · Expanded row</button>
         <button data-scenario="results-fallback">Results Tier-3 Fallback</button>
         <button data-scenario="diff">Diff View</button>
         <button data-scenario="settings">Settings</button>
@@ -56,7 +64,7 @@
       },
       {
         id: 'p-harvest', name: 'Harvesting Default · 1D', scriptTitle: 'Investor DCA',
-        tags: ['1D'], notes: '', pinned: false,
+        tags: ['1D', 'Core', 'Long term', 'Ledger', 'Quarterly', 'Review'], notes: '', pinned: false,
         createdAt: now - 86400000, updatedAt: now - 86400000, settings,
       },
       {
@@ -67,12 +75,10 @@
       },
     ]
 
-    const open = { dialogOpen: true, scriptTitle: 'Investor DCA', inputCount: 48, colorCount: 2 }
-    const closed = { dialogOpen: false, scriptTitle: null, inputCount: 0, colorCount: 0 }
-
     const scenarios = {
+      'import-warn': { view: 'import', chartTab: false, presets, prefs: { theme: 'dark' } },
       'import-open': {
-        view: 'import', chartTab: true, status: open, presets,
+        view: 'import', chartTab: true, presets,
         prefs: { theme: 'dark', showDiffSummary: true, compactCards: false },
         lastImport: {
           applied: 48, total: 48, missing: [], changed: 7, unchanged: 41,
@@ -83,10 +89,10 @@
           ],
         },
       },
-      'import-no-dialog': { view: 'import', chartTab: true, status: closed, presets, prefs: { theme: 'dark' } },
-      'presets': { view: 'presets', chartTab: true, status: open, presets, prefs: { theme: 'dark', compactCards: false } },
+      'presets': { view: 'presets', chartTab: true, presets, prefs: { theme: 'dark', compactCards: false } },
+      'presets-expanded': { view: 'presets', chartTab: true, presets, prefs: { theme: 'dark', compactCards: false }, expanded: ['p-guard'] },
       'results-fallback': {
-        view: 'presets', chartTab: true, status: open, presets, prefs: { theme: 'dark' },
+        view: 'presets', chartTab: true, presets, prefs: { theme: 'dark' },
         results: {
           presetId: 'p-breakout',
           banner: 'The report could not be read (layout-changed). Paste the figures or type them in.',
@@ -95,7 +101,7 @@
         },
       },
       'diff': {
-        view: 'presets', chartTab: true, status: open, presets, prefs: { theme: 'dark' },
+        view: 'presets', chartTab: true, presets, prefs: { theme: 'dark' },
         diff: {
           presetId: 'p-guard',
           rows: [
@@ -105,7 +111,7 @@
           ],
         },
       },
-      'settings': { view: 'settings', chartTab: false, status: closed, presets, prefs: { theme: 'dark', compactCards: false, autoAttachResults: true, showDiffSummary: true, defaultSort: 'pinned-newest' } },
+      'settings': { view: 'settings', chartTab: false, presets, prefs: { theme: 'dark', compactCards: false, autoAttachResults: true, showDiffSummary: true, defaultSort: 'pinned-newest' } },
     }
 
     function ready() {
@@ -124,10 +130,18 @@
       status.textContent = `Scenario: ${name} · frame ${frame.clientWidth}px`
     }
 
-    let current = 'import-open'
+    let current = 'import-warn'
 
     document.querySelectorAll('[data-scenario]').forEach(button => {
       button.addEventListener('click', () => send(button.dataset.scenario))
+    })
+
+    document.querySelectorAll('[data-width]').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('[data-width]').forEach(other => other.classList.toggle('is-active', other === button))
+        frame.style.width = `${button.dataset.width}px`
+        status.textContent = `Scenario: ${current} · frame ${frame.clientWidth}px`
+      })
     })
 
     frame.addEventListener('load', () => {
@@ -135,7 +149,7 @@
       status.textContent = win ? 'Panel ready. Pick a scenario.' : 'Panel loaded without the preview API — run npm run build.'
       if (win) send(current)
     })
-    send('import-open')
+    send('import-warn')
   </script>
 </body>
 </html>

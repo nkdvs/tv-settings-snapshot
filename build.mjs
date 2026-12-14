@@ -10,12 +10,13 @@ const root = path.dirname(fileURLToPath(import.meta.url))
 const outDir = path.join(root, 'extension')
 const brandDir = path.join(root, 'public/brand')
 const iconSizes = [16, 32, 48, 128]
-const brandLogoSize = 128
+// 256 px keeps the 55 px header mark razor sharp on Retina displays.
+const brandLogoSize = 256
 const watching = process.argv.includes('--watch')
 
-// The user drops the real mark into public/brand/ when it is ready. Until then the bundled
-// placeholder keeps the header and the toolbar icon crisp.
-const logoCandidates = ['NK-Logo-Web.png', 'NK-Logo-Web.jpg', 'NK-Logo-Web.webp', 'nk-placeholder.svg']
+// The real NK mark lives in public/brand/. The header and the toolbar icons are both rendered
+// from that one file, so the extension never ships a placeholder.
+const logoCandidates = ['NK-Logo-Web.png', 'NK-Logo-Web.jpg', 'NK-Logo-Web.webp']
 
 function findLogo() {
   for (const name of logoCandidates) {
@@ -67,7 +68,9 @@ const buildOptions = {
 await rm(outDir, { recursive: true, force: true })
 await copyStatic()
 const logo = await renderBrand(findLogo())
-console.log(`Brand mark: ${path.relative(root, logo)} -> extension/brand/nk-logo.png`)
+console.log(`Brand source: ${path.relative(root, logo)}`)
+console.log(`Brand mark: extension/brand/nk-logo.png (${brandLogoSize}x${brandLogoSize})`)
+console.log(`Toolbar icons: ${iconSizes.map(size => `extension/icons/icon${size}.png`).join(', ')} (regenerated from ${path.basename(logo)})`)
 
 if (watching) {
   const ctx = await context(buildOptions)

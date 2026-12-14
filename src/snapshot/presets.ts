@@ -51,6 +51,41 @@ export const DEFAULT_PREFS: Prefs = {
 
 const TAGS_LIMIT = 12
 const NAME_LIMIT = 80
+export const TAG_COLORS = 6
+
+/**
+ * A tag keeps its colour by position (`index % 6`) everywhere it is rendered, so the chip input and
+ * every preset row agree without storing a colour with the preset.
+ */
+export function tagColorClass(index: number): string {
+  return `tag-c${((index % TAG_COLORS) + TAG_COLORS) % TAG_COLORS}`
+}
+
+export interface TagAddResult {
+  tags: string[]
+  added: number
+  /** True when a label was dropped because the list already held TAGS_LIMIT entries. */
+  full: boolean
+}
+
+/** Adds one or more comma-separated labels, ignoring blanks and case-insensitive duplicates. */
+export function appendTags(list: readonly string[], raw: string): TagAddResult {
+  const tags = [...list]
+  let added = 0
+  let full = false
+  for (const piece of String(raw).split(',')) {
+    const text = piece.trim()
+    if (!text) continue
+    if (tags.some(tag => tag.toLowerCase() === text.toLowerCase())) continue
+    if (tags.length >= TAGS_LIMIT) {
+      full = true
+      continue
+    }
+    tags.push(text)
+    added += 1
+  }
+  return { tags, added, full }
+}
 
 export function sanitizePrefs(value: unknown): Prefs {
   const source = typeof value === 'object' && value !== null ? (value as Partial<Prefs>) : {}
@@ -101,13 +136,9 @@ function cleanSetting(setting: Setting): Setting {
   return { label: String(setting.label), value: setting.value }
 }
 
+/** Tags arrive from chips or packs; both are normalised the same way a typed label is. */
 function cleanTags(tags: string[]): string[] {
-  const seen = new Set<string>()
-  for (const tag of tags) {
-    const clean = String(tag).trim()
-    if (clean) seen.add(clean)
-  }
-  return [...seen].slice(0, TAGS_LIMIT)
+  return appendTags([], tags.join(',')).tags
 }
 
 function cleanResults(results: PresetResults): PresetResults {
