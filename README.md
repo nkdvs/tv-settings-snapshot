@@ -27,8 +27,10 @@ the same file. The build log names the source it used; there is no placeholder f
 - **Import / Export** — reads the open settings window, downloads a `Name,Value` CSV, or loads a CSV
   back into the window. Import only fills the fields; click OK on the chart to apply.
 - **Presets** — saves the current settings locally, with tags, pinning, filtering, diffs and optional
-  tester results. Each row stays compact: script and fixed-order coloured tags on one strip, a brief
-  net-profit / max-drawdown badge while collapsed, and the full five-metric well in the drawer.
+  tester results. Each row stays compact: script and fixed-order coloured tags on one strip, the
+  `[ net % / max DD % ]` badge on every header, and the drawer holding Total P&L (the amount), win
+  rate, profit factor and trades. Total P&L is stored as an amount and a percentage separately; a
+  preset saved before that split is migrated on load.
 - **Settings** (gear) — theme, compact cards, capture defaults, storage backup and the edition card.
 
 Every action is active by default and reads the chart on click. With no settings window open the
@@ -45,4 +47,5 @@ npm test
 `verify/fake-sidepanel.html` previews the built panel at 320, 380 and 560 px with seven scenarios,
 including the missing-dialog warning raised by clicking **Export CSV**.
 `verify/fake-tradingview.html` is a fake settings window and report strip for smoke-testing the built
-content script.
+content script. The strip mirrors the live card markup: the amount and its currency in one span, the
+percentage beside it, and the trades card's `9/17` slash pair.

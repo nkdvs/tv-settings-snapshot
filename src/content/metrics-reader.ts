@@ -1,4 +1,4 @@
-import { parseMetricValue } from './metric-value'
+import { parseMetricValue, parseRatio } from './metric-value'
 import { METRIC_SCOPES } from './selectors'
 
 /** A figure and the label it belongs to. */
@@ -18,6 +18,14 @@ const UNIT = /^(?:[A-Z]{2,5}|[%$€£¥₹]|[×x]|[KMB]|bn|tn|pts?)$/
 const isWord = (token: string): boolean => !UNIT.test(token) && !/\d/.test(token)
 
 /**
+ * Whether a piece of text is a figure the report can print: a single number, or the slash pair the
+ * trades cell shows ("37/99"). A ratio still marks a cell as one that holds figures.
+ */
+export function isFigureText(text: string): boolean {
+  return parseMetricValue(text) !== null || parseRatio(text) !== null
+}
+
+/**
  * The elements in `root` whose own text is a figure, in document order.
  * The parser is the test, so a figure is whatever a number looks like rather than whatever class
  * someone put on it.
@@ -28,7 +36,7 @@ export function figuresIn(root: Element): HTMLElement[] {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = (node.nodeValue ?? '').trim()
     if (!text || text.length > MAX_FIGURE_LENGTH || !/\d/.test(text)) continue
-    if (parseMetricValue(text) === null) continue
+    if (!isFigureText(text)) continue
     const element = node.parentElement
     if (element && !found.includes(element)) found.push(element)
   }

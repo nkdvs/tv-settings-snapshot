@@ -148,22 +148,43 @@ assert.throws(() => lib.importPackJson(JSON.stringify({ presets: [{ name: 'x' }]
 assert.throws(() => lib.importPackJson(JSON.stringify({ presets: [{ name: 'x', settings: [{ label: 'A', value: {} }] }] }), []), /no value/)
 assert.equal(lib.importPackJson(JSON.stringify([library[0]]), []).added, 1, 'a bare array is accepted')
 
-// Quick paste extraction.
+// Quick paste extraction: Total P&L is an amount and a percentage, and a trade pair contributes its total.
 const pasted = [
-  'Net Profit  +142.4%',
+  'Total P&L  +841.53 USD  +84.15%',
   'Max Drawdown  \u221211.2%',
   'Percent Profitable  68.4%',
   'Profit Factor  2.14',
-  'Total Trades  46',
+  'Profitable trades  9/17',
 ].join('\n')
 const pastedMetrics = lib.parseQuickPasteResults(pasted)
-assert.deepEqual(Object.keys(pastedMetrics).sort(), ['maxDd', 'netProfit', 'profitFactor', 'trades', 'winRate'])
-assert.equal(pastedMetrics.netProfit, '+142.4%')
+assert.deepEqual(Object.keys(pastedMetrics).sort(), ['maxDd', 'netProfit', 'netProfitPct', 'profitFactor', 'trades', 'winRate'])
+assert.equal(pastedMetrics.netProfit, '+841.53', 'the amount is stored without its currency or a percent sign')
+assert.equal(pastedMetrics.netProfitPct, '+84.15%', 'the percentage beside the amount is its own field')
 assert.equal(pastedMetrics.maxDd, '\u221211.2%')
-assert.equal(pastedMetrics.trades, '46')
+assert.equal(pastedMetrics.trades, '17', 'a 9/17 pair reports the total on the right of the slash')
 assert.equal(lib.parseQuickPasteResults('Percent Profitable 46/95').winRate, undefined, 'a ratio is not a win rate')
 assert.equal(lib.parseQuickPasteResults('Profitable trades 46/95 37.37%').winRate, '37.37%', 'a percentage beside a ratio wins')
+assert.equal(lib.parseQuickPasteResults('Profitable trades 46/95 37.37%').trades, '95', 'the ratio still supplies the total trades')
+assert.equal(lib.parseQuickPasteResults('Total trades: 99').trades, '99', 'a plain count still works')
+assert.equal(lib.parseQuickPasteResults('Net Profit  +142.4%').netProfitPct, '+142.4%', 'a percentage-only P&L line fills the percentage field')
+assert.equal(lib.parseQuickPasteResults('Net Profit  +142.4%').netProfit, undefined, 'and leaves the amount empty rather than duplicating it')
 assert.equal(lib.parseQuickPasteResults('Net Profit —').netProfit, undefined, 'a placeholder is not a figure')
+
+// A preset saved before the split keeps its percentage instead of losing it.
+const legacy = lib.sanitizePresetStore({
+  schema: 1,
+  presets: [{ id: 'p-legacy', name: 'Legacy', settings: [{ label: 'A', value: 1 }], results: { source: 'tester', capturedAt: 1, metrics: { netProfit: '+142.4%', maxDd: '-11.2%' } } }],
+})
+assert.equal(legacy.presets[0].results.metrics.netProfit, undefined, 'a percent sign in netProfit is migrated away')
+assert.equal(legacy.presets[0].results.metrics.netProfitPct, '+142.4%', 'the migrated percentage lands in netProfitPct')
+assert.equal(legacy.presets[0].results.metrics.maxDd, '-11.2%', 'other figures are left alone')
+const split = lib.createPreset({
+  name: 'Split',
+  scriptTitle: 'x',
+  settings: [{ label: 'A', value: 1 }],
+  results: { source: 'tester', capturedAt: 1, metrics: { netProfit: '+841.53 USD', netProfitPct: '+84.15%' } },
+})
+assert.equal(split.results.metrics.netProfit, '+841.53 USD', 'an amount and a percentage survive side by side')
 
 // Mutation probe 1: make every diff row unchanged. The real assertion above must catch it.
 const diffMutation = source.replace('changed: toValue !== null && !sameValue(fromValue, toValue)', 'changed: false')
@@ -173,7 +194,7 @@ const mutatedRows = mutatedDiff.diffSettings(base, target)
 assert.equal(mutatedRows.filter(row => row.changed).length, 0, 'probe 1 was not caught by the diff assertion')
 
 // Mutation probe 2: drop every quick-paste result. The real assertion above must catch it.
-const pasteMutation = source.replace('  return metrics\n}\n\nconst ALIASES', '  return {}\n}\n\nconst ALIASES')
+const pasteMutation = source.replace('  return metrics\n}\n\nconst PNL_ALIAS', '  return {}\n}\n\nconst PNL_ALIAS')
 assert.notEqual(pasteMutation, source, 'probe 2 could not find the quick-paste return')
 const mutatedPaste = await bundleSource(pasteMutation, 'mutated-paste')
 assert.deepEqual(mutatedPaste.parseQuickPasteResults(pasted), {}, 'probe 2 was not caught by the extraction assertion')

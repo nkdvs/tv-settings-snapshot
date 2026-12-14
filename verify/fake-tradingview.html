@@ -26,10 +26,15 @@
     .bottom-widgetbar-content.backtesting { border: 1px solid #3a3a40; border-radius: 8px; padding: 10px; background: #111114; }
     .js-hidden { display: none; }
     .strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-    .containerCell-x { min-width: 104px; padding: 6px 8px; border: 1px solid #2c2c31; border-radius: 6px; background: #09090b; }
+    .card-x { min-width: 104px; padding: 6px 8px; border: 1px solid #2c2c31; border-radius: 6px; background: #09090b; }
+    .containerCell-x { min-width: 0; }
     .title-x { color: #9a9aa2; font-size: 10px; }
-    .value-x { font-size: 13px; font-weight: 700; margin-right: 5px; }
-    .value-x.alt { color: #8e8e93; font-size: 11px; font-weight: 400; }
+    .wrappable-x { white-space: nowrap; }
+    .amount-x { white-space: nowrap; margin-right: 8px; }
+    .value-x { font-size: 13px; font-weight: 700; }
+    .currency-x { color: #8e8e93; font-size: 11px; margin-left: 4px; }
+    .change-x { font-size: 12px; color: #8e8e93; }
+    .change-x.separator-x { margin-left: 0; }
     #loose-metrics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     pre { margin: 12px 0 0; padding: 10px; background: #111114; border: 1px solid #2c2c31; border-radius: 8px; white-space: pre-wrap; color: #b9b9c1; font-size: 11px; }
     #state { color: #e5a235; margin-top: 6px; }
@@ -106,29 +111,55 @@ dialogOpen true, the script title "Investor DCA", the skipped colour count and t
       state.textContent = `${dialog ? 'Settings open' : 'No settings window open'} · submits: ${submitCount} · mode: ${mode}`
     }
 
-    function metric(label, figures) {
-      const cell = document.createElement('div')
-      cell.className = 'containerCell-x'
+    // Mirrors the live report: total P&L prints an amount with its currency and a percentage in the
+    // same card, and the trades card prints a slash pair rather than one number.
+    function card(label, body) {
+      const wrapper = document.createElement('div')
+      wrapper.className = 'card-x'
       const title = document.createElement('div')
       title.className = 'title-x'
       title.textContent = label
-      cell.appendChild(title)
-      figures.forEach((figure, index) => {
-        const span = document.createElement('span')
-        span.className = index === 0 ? 'value-x' : 'value-x alt'
-        span.textContent = figure
-        cell.appendChild(span)
-      })
-      return cell
+      const cell = document.createElement('div')
+      cell.className = 'containerCell-x'
+      const row = document.createElement('div')
+      row.className = 'wrappable-x'
+      row.append(...body)
+      cell.appendChild(row)
+      wrapper.append(title, cell)
+      return wrapper
+    }
+
+    function amountSpan(amount, currency) {
+      const span = document.createElement('span')
+      span.className = 'amount-x'
+      const value = document.createElement('span')
+      value.className = 'value-x'
+      value.textContent = amount
+      span.appendChild(value)
+      if (currency) {
+        const unit = document.createElement('span')
+        unit.className = 'currency-x'
+        unit.textContent = currency
+        span.appendChild(unit)
+      }
+      return span
+    }
+
+    function changeSpan(text) {
+      const span = document.createElement('span')
+      span.className = 'change-x separator-x'
+      span.textContent = text
+      return span
     }
 
     function allCells() {
       return [
-        metric('Net Profit', ['+142.4%', '+1,420.00']),
-        metric('Max Drawdown', ['\u221211.2%', '\u22121,240.50']),
-        metric('Percent Profitable', ['68.4%', '46/95']),
-        metric('Profit Factor', ['2.14']),
-        metric('Total Trades', ['46']),
+        card('Total P&L', [amountSpan('+841.53', 'USD'), changeSpan('+84.15%')]),
+        card('Max equity drawdown', [amountSpan('\u22121,240.50', 'USD'), changeSpan('\u221211.2%')]),
+        card('Profitable trades', [changeSpan('9/17')]),
+        card('Percent profitable', [changeSpan('68.4%')]),
+        card('Profit factor', [changeSpan('2.14')]),
+        card('Total trades', [changeSpan('17')]),
       ]
     }
 
@@ -147,7 +178,7 @@ dialogOpen true, the script title "Investor DCA", the skipped colour count and t
         const summary = document.createElement('div')
         summary.className = 'strip'
         summary.setAttribute('data-qa-id', 'strategy-report-summary')
-        summary.append(metric('Profit Factor', ['2.14']), metric('Total Trades', ['46']))
+        summary.append(card('Profit factor', [changeSpan('2.14')]), card('Total trades', [changeSpan('17')]))
         strips.appendChild(summary)
       } else if (next === 'tier2') {
         loose.append(...allCells())
@@ -262,8 +293,8 @@ dialogOpen true, the script title "Investor DCA", the skipped colour count and t
       values: () => ({ ...values }),
       applied: null,
       setMetric(label, text) {
-        const cell = [...document.querySelectorAll('.containerCell-x')].find(node => node.textContent.includes(label))
-        const figure = cell?.querySelector('.value-x')
+        const cell = [...document.querySelectorAll('.card-x')].find(node => node.textContent.includes(label))
+        const figure = cell?.querySelector('.change-x, .value-x')
         if (figure) figure.textContent = text
       },
     }

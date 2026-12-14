@@ -54,13 +54,20 @@
       { label: 'Source', value: 'close' },
       { label: 'Plot MAs', value: true },
     ]
+    // A second variant, so the diff view has something to show against a preset.
+    const variant = [
+      { label: 'Slow MA Length', value: 25 },
+      { label: 'Struct Length', value: 45 },
+      { label: 'Source', value: 'open' },
+      { label: 'Plot MAs', value: true },
+    ]
 
     const presets = [
       {
         id: 'p-guard', name: 'Guarded Accumulation · 4H', scriptTitle: 'Investor DCA',
         tags: ['4H', 'Guarded', 'Gold'], notes: 'Protective SL on · Ledger XIRR 38.2%',
         pinned: true, createdAt: now - 7200000, updatedAt: now - 7200000, settings,
-        results: { source: 'tester', capturedAt: now - 7200000, metrics: { netProfit: '+142.4%', maxDd: '-11.2%', winRate: '68.4%', profitFactor: '2.14', trades: '46' } },
+        results: { source: 'tester', capturedAt: now - 7200000, metrics: { netProfit: '+841.53 USD', netProfitPct: '+84.15%', maxDd: '-11.2%', winRate: '68.4%', profitFactor: '2.14', trades: '17' } },
       },
       {
         id: 'p-harvest', name: 'Harvesting Default · 1D', scriptTitle: 'Investor DCA',
@@ -70,8 +77,8 @@
       {
         id: 'p-breakout', name: 'Breakout Study · 1H', scriptTitle: 'Momentum Breakout',
         tags: ['1H', 'Research'], notes: 'Captured from the report after the range switch.',
-        pinned: false, createdAt: now - 3600000, updatedAt: now - 1800000, settings,
-        results: { source: 'fallback', capturedAt: now - 1800000, metrics: { netProfit: '+18.2%', maxDd: '−6.4%', winRate: '51.0%', profitFactor: '1.32', trades: '112' } },
+        pinned: false, createdAt: now - 3600000, updatedAt: now - 1800000, settings: variant,
+        results: { source: 'fallback', capturedAt: now - 1800000, metrics: { netProfit: '+182.40 USD', netProfitPct: '+18.2%', maxDd: '−6.4%', winRate: '51.0%', profitFactor: '1.32', trades: '112' } },
       },
     ]
 

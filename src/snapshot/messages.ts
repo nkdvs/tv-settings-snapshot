@@ -1,7 +1,11 @@
 // Message shapes shared by the content script and the side panel. This module imports nothing, so
 // the panel bundle never pulls page code in by importing it.
 
-export type TesterMetricKey = 'netProfit' | 'maxDd' | 'winRate' | 'profitFactor' | 'trades'
+/**
+ * The figures the Strategy Tester report prints. Total P&L is two facts: the amount and the
+ * percentage, so the header badge and the expanded well never repeat one another.
+ */
+export type TesterMetricKey = 'netProfit' | 'netProfitPct' | 'maxDd' | 'winRate' | 'profitFactor' | 'trades'
 
 /** Display text exactly as the report showed it, keyed by the five headline metrics. */
 export type TesterMetrics = Partial<Record<TesterMetricKey, string>>

@@ -118,15 +118,26 @@ const el = {
 
 const kpiInputs: Record<TesterMetricKey, HTMLInputElement> = {
   netProfit: byId<HTMLInputElement>('kpi-net-profit'),
+  netProfitPct: byId<HTMLInputElement>('kpi-net-profit-pct'),
   maxDd: byId<HTMLInputElement>('kpi-max-dd'),
   winRate: byId<HTMLInputElement>('kpi-win-rate'),
   profitFactor: byId<HTMLInputElement>('kpi-profit-factor'),
   trades: byId<HTMLInputElement>('kpi-trades'),
 }
 
-const METRIC_LABELS: ReadonlyArray<readonly [TesterMetricKey, string]> = [
-  ['netProfit', 'Net Profit'],
-  ['maxDd', 'Max DD'],
+/** The results editor edits every figure the extractor can read. */
+const EDITOR_METRICS: ReadonlyArray<readonly [TesterMetricKey, string]> = [
+  ['netProfit', 'Total P&L'],
+  ['netProfitPct', 'Total P&L %'],
+  ['maxDd', 'Max DD %'],
+  ['winRate', 'Win Rate'],
+  ['profitFactor', 'Profit Factor'],
+  ['trades', 'Total Trades'],
+]
+
+/** The expanded well: the header keeps the two percentages, so they are never repeated here. */
+const WELL_METRICS: ReadonlyArray<readonly [TesterMetricKey, string]> = [
+  ['netProfit', 'Total P&L'],
   ['winRate', 'Win Rate'],
   ['profitFactor', 'PF'],
   ['trades', 'Trades'],
@@ -354,11 +365,11 @@ function renderPresets(): void {
 }
 
 function briefMetrics(results: PresetResults): string {
-  const net = results.metrics.netProfit
+  const netPct = results.metrics.netProfitPct
   const maxDd = results.metrics.maxDd
-  if (!net && !maxDd) return ''
+  if (!netPct && !maxDd) return ''
   const parts: string[] = []
-  if (net) parts.push(`<span class="brief-net">${esc(net)}</span>`)
+  if (netPct) parts.push(`<span class="brief-net">${esc(netPct)}</span>`)
   if (maxDd) parts.push(`<span class="brief-dd">${esc(maxDd)}</span>`)
   return `[ ${parts.join(' / ')} ]`
 }
@@ -367,10 +378,10 @@ function presetCard(preset: Preset): string {
   const open = expandedPresets.has(preset.id)
   const results = preset.results
   const metrics = results !== undefined && Object.keys(results.metrics).length > 0
-  const brief = !open && metrics && results ? briefMetrics(results) : ''
+  const brief = metrics && results ? briefMetrics(results) : ''
   const tags = preset.tags.map((tag, index) => `<span class="tag ${tagColorClass(index)}">${esc(tag)}</span>`).join('')
   const well = metrics && results
-    ? `<div class="metrics">${METRIC_LABELS.map(([key, label]) => `<div class="metric"><span class="metric-k">${label}</span><span class="metric-v">${esc(results.metrics[key] ?? '—')}</span></div>`).join('')}</div>
+    ? `<div class="metrics">${WELL_METRICS.map(([key, label]) => `<div class="metric"><span class="metric-k">${label}</span><span class="metric-v">${esc(results.metrics[key] ?? '—')}</span></div>`).join('')}</div>
        <div class="results-source"><span>${sourceLabel(results)} · ${relative(results.capturedAt)}</span><span class="source-actions"><button class="icon-btn" type="button" data-act="capture" title="Capture tester results" aria-label="Capture tester results">↻</button><button class="icon-btn" type="button" data-act="edit-results" title="Edit results" aria-label="Edit results">✎</button></span></div>`
     : `<div class="capture-bar"><button class="capture-btn" type="button" data-act="capture">+ Capture tester results</button><button class="capture-btn" type="button" data-act="paste">Enter / Paste</button></div>`
   const notes = preset.notes ? `<p class="preset-notes">${esc(preset.notes)}</p>` : ''
@@ -586,7 +597,7 @@ function openResultsEditor(preset: Preset | null, banner = ''): void {
   el.resultsTitle.textContent = preset ? `Results · ${preset.name}` : 'Tester results'
   el.resultsBanner.hidden = !banner
   el.resultsBanner.textContent = banner
-  for (const [key] of METRIC_LABELS) kpiInputs[key].value = preset?.results?.metrics[key] ?? ''
+  for (const [key] of EDITOR_METRICS) kpiInputs[key].value = preset?.results?.metrics[key] ?? ''
   el.resultsNotes.value = preset?.notes ?? ''
   el.quickPaste.value = ''
   el.diffView.hidden = true
@@ -606,7 +617,7 @@ async function saveResults(): Promise<void> {
     return
   }
   const metrics: TesterMetrics = {}
-  for (const [key] of METRIC_LABELS) {
+  for (const [key] of EDITOR_METRICS) {
     const value = kpiInputs[key].value.trim()
     if (value) metrics[key] = value
   }
@@ -637,7 +648,7 @@ function extractFromPaste(): void {
     showToast('No headline figures were found in that text.', 'warn')
     return
   }
-  for (const [key] of METRIC_LABELS) {
+  for (const [key] of EDITOR_METRICS) {
     if (metrics[key]) kpiInputs[key].value = metrics[key]
   }
   showToast(`Extracted ${plural(found, 'figure')}.`, 'ok')
@@ -648,8 +659,10 @@ function extractFromPaste(): void {
 async function openDiff(preset: Preset, target?: string): Promise<void> {
   diffPresetId = preset.id
   el.diffTitle.textContent = `Diff · ${preset.name}`
-  const tab = await activeTab().catch(() => null)
-  chartTab = Boolean(tab?.id)
+  if (live) {
+    const tab = await activeTab().catch(() => null)
+    chartTab = Boolean(tab?.id)
+  }
   const options: string[] = []
   if (chartTab) options.push('<option value="dialog">Open dialog</option>')
   for (const other of presets) {
@@ -671,34 +684,52 @@ function renderDiffRows(rows: readonly DiffRow[]): void {
     ? `<table><colgroup><col style="width:42%"><col style="width:29%"><col style="width:29%"></colgroup><thead><tr><th>Setting</th><th>Current</th><th>Preset</th></tr></thead><tbody>${changed.map(row => `<tr><td>${esc(row.label)}${row.occurrence ? ` #${row.occurrence + 1}` : ''}</td><td class="from">${esc(display(row.from))}</td><td class="to">${esc(display(row.to))}</td></tr>`).join('')}</tbody></table>`
     : ''
   el.diffEmpty.hidden = changed.length > 0
-  el.diffEmpty.textContent = 'No differences.'
+  if (!changed.length) el.diffEmpty.textContent = 'No differences.'
   el.applyDiff.disabled = changed.length === 0
   el.applyDiff.textContent = `Apply ${plural(changed.length, 'change')}`
 }
 
+/** One status line inside the Diff body, never a dialog and never a disabled control. */
+function showDiffStatus(message: string): void {
+  el.diffList.innerHTML = ''
+  el.diffEmpty.hidden = false
+  el.diffEmpty.textContent = message
+  el.applyDiff.disabled = true
+  el.applyDiff.textContent = 'Apply 0 changes'
+}
+
+let diffRequest = 0
+
 async function renderDiff(): Promise<void> {
+  const request = ++diffRequest
   const preset = findPreset(diffPresetId ?? undefined)
   if (!preset) return
   const target = el.diffTarget.value
+  // Every selection starts clean, so a message from the previous comparison cannot survive it.
+  el.diffList.innerHTML = ''
+  el.diffEmpty.hidden = true
+  el.applyDiff.disabled = true
+  el.applyDiff.textContent = 'Apply 0 changes'
   if (!target) {
-    renderDiffRows([])
+    showDiffStatus('Choose a preset or the open dialog to compare against.')
     return
   }
   if (target === 'dialog') {
     const reply = await send({ kind: 'readDialogSettings' })
+    if (request !== diffRequest) return
     if (!reply.ok || !('settings' in reply)) {
-      el.diffList.innerHTML = ''
-      el.diffEmpty.hidden = false
-      el.diffEmpty.textContent = reply.ok ? 'The settings window returned nothing.' : reply.code === 'no-dialog' ? MISSING_DIALOG_HINT : reply.error
-      el.applyDiff.disabled = true
-      el.applyDiff.textContent = 'Apply 0 changes'
+      showDiffStatus(reply.ok ? 'The settings window returned nothing.' : reply.code === 'no-dialog' ? MISSING_DIALOG_HINT : reply.error)
       return
     }
     renderDiffRows(diffSettings(reply.settings, preset.settings))
     return
   }
   const other = findPreset(target)
-  if (!other) return
+  if (request !== diffRequest) return
+  if (!other) {
+    showDiffStatus('That preset is no longer in the library.')
+    return
+  }
   renderDiffRows(diffSettings(other.settings, preset.settings))
 }
 
@@ -830,6 +861,7 @@ function wire(): void {
   el.saveResults.addEventListener('click', () => void saveResults())
   el.clearResults.addEventListener('click', () => void clearResults())
   el.diffClose.addEventListener('click', () => {
+    diffRequest += 1
     el.diffView.hidden = true
     diffPresetId = null
   })
@@ -994,6 +1026,7 @@ declare global {
 }
 
 function previewDiff(presetId: string | null, rows: DiffRow[]): void {
+  diffRequest += 1
   diffPresetId = presetId
   el.diffTitle.textContent = presetId ? `Diff · ${findPreset(presetId)?.name ?? 'Preset'}` : 'Diff'
   el.diffTarget.innerHTML = '<option value="dialog">Open dialog</option>'
@@ -1020,7 +1053,7 @@ function applyPreview(patch: PreviewState): void {
   if (patch.results) {
     const preset = findPreset(patch.results.presetId ?? undefined) ?? null
     openResultsEditor(preset, patch.results.banner ?? '')
-    if (patch.results.metrics) for (const [key] of METRIC_LABELS) kpiInputs[key].value = patch.results.metrics[key] ?? ''
+    if (patch.results.metrics) for (const [key] of EDITOR_METRICS) kpiInputs[key].value = patch.results.metrics[key] ?? ''
     if (patch.results.notes !== undefined) el.resultsNotes.value = patch.results.notes
   }
   if (patch.diff) previewDiff(patch.diff.presetId ?? null, patch.diff.rows ?? [])

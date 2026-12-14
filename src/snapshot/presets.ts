@@ -1,6 +1,6 @@
 import type { Setting } from '../content/read'
 import { parseMetricValue } from '../content/metric-value'
-import type { DiffRow, TesterMetrics, TesterSource } from './messages'
+import type { DiffRow, TesterMetricKey, TesterMetrics, TesterSource } from './messages'
 
 export const PRESETS_KEY = 'nk618:presets'
 export const PREFS_KEY = 'nk618:prefs'
@@ -142,11 +142,23 @@ function cleanTags(tags: string[]): string[] {
 }
 
 function cleanResults(results: PresetResults): PresetResults {
-  const metrics: TesterMetrics = {}
-  for (const [key, value] of Object.entries(results.metrics)) {
-    if (typeof value === 'string' && value.trim()) metrics[key as keyof TesterMetrics] = value.trim()
+  return { source: results.source, capturedAt: results.capturedAt, metrics: normalizeMetrics(results.metrics) }
+}
+
+/**
+ * Keeps only readable figures, and repairs a preset written before Total P&L was split: a
+ * percentage left in `netProfit` becomes `netProfitPct`, so nothing is lost on reload.
+ */
+function normalizeMetrics(metrics: TesterMetrics): TesterMetrics {
+  const clean: TesterMetrics = {}
+  for (const [key, value] of Object.entries(metrics)) {
+    if (typeof value === 'string' && value.trim()) clean[key as TesterMetricKey] = value.trim()
   }
-  return { source: results.source, capturedAt: results.capturedAt, metrics }
+  if (clean.netProfit?.includes('%') && !clean.netProfitPct) {
+    clean.netProfitPct = clean.netProfit
+    delete clean.netProfit
+  }
+  return clean
 }
 
 export function addPreset(list: Preset[], preset: Preset): Preset[] {
@@ -339,28 +351,29 @@ function readSetting(value: unknown, presetName: string): Setting {
 function readResults(value: unknown, presetName: unknown): PresetResults {
   if (typeof value !== 'object' || value === null) throw new Error(`Preset "${String(presetName)}" has malformed results.`)
   const source = value as Record<string, unknown>
-  const metrics: TesterMetrics = {}
+  const raw: TesterMetrics = {}
   if (typeof source.metrics === 'object' && source.metrics !== null) {
-    for (const [key, figure] of Object.entries(source.metrics)) if (typeof figure === 'string' && figure.trim()) metrics[key as keyof TesterMetrics] = figure.trim()
+    for (const [key, figure] of Object.entries(source.metrics)) if (typeof figure === 'string' && figure.trim()) raw[key as TesterMetricKey] = figure.trim()
   }
   const origin = source.source === 'tester' || source.source === 'fallback' || source.source === 'manual' ? source.source : 'manual'
-  return { source: origin, capturedAt: typeof source.capturedAt === 'number' ? source.capturedAt : Date.now(), metrics }
+  return { source: origin, capturedAt: typeof source.capturedAt === 'number' ? source.capturedAt : Date.now(), metrics: normalizeMetrics(raw) }
 }
 
 /**
- * Reads the five headline KPIs out of pasted report or ledger text. A token beside a slash is a
- * ratio, not a metric; percentages win when a segment prints both.
+ * Reads the headline KPIs out of pasted report or ledger text. A token beside a slash is a ratio,
+ * not a metric; percentages win when a segment prints both. Total P&L is two fields: the amount and
+ * the percentage, and a `37/99` trade pair contributes its total, not the ratio.
  */
 export function parseQuickPasteResults(text: string): TesterMetrics {
   const metrics: TesterMetrics = {}
   const lines = String(text).split(/\r?\n|\t|\|/)
-  for (const key of Object.keys(ALIASES) as (keyof typeof ALIASES)[]) {
+  for (const key of Object.keys(ALIASES) as TesterMetricKey[]) {
     for (const line of lines) {
       if (metrics[key]) break
       for (const alias of ALIASES[key]) {
         const at = line.toLowerCase().indexOf(alias)
         if (at === -1) continue
-        const figure = firstFigure(line.slice(at + alias.length))
+        const figure = figureFor(key, line.slice(at + alias.length))
         if (figure) metrics[key] = figure
         if (metrics[key]) break
       }
@@ -369,17 +382,35 @@ export function parseQuickPasteResults(text: string): TesterMetrics {
   return metrics
 }
 
-const ALIASES: Record<keyof TesterMetrics, readonly string[]> = {
-  netProfit: ['net profit', 'net p&l', 'total p&l'],
+const PNL_ALIAS = ['total p&l', 'total pnl', 'net profit', 'net p&l', 'net pnl'] as const
+
+const ALIASES: Record<TesterMetricKey, readonly string[]> = {
+  netProfit: PNL_ALIAS,
+  netProfitPct: PNL_ALIAS,
   maxDd: ['max equity drawdown', 'max drawdown'],
   winRate: ['percent profitable', 'win rate', 'profitable trades'],
   profitFactor: ['profit factor'],
-  trades: ['total trades', 'total closed trades'],
+  trades: ['total trades', 'total closed trades', 'profitable trades'],
 }
 
-function firstFigure(segment: string): string | null {
+/** A slash pair inside a segment, as in "Profitable trades 46/95". */
+const RATIO = /(\d[\d.,]*)\s*\/\s*(\d[\d.,]*)/
+
+/** Each metric reads its own kind of figure: an amount, a percentage, a total or a count. */
+function figureFor(key: TesterMetricKey, segment: string): string | null {
+  if (key === 'netProfit') return figureTokens(segment).find(token => !token.includes('%')) ?? null
+  if (key === 'netProfitPct') return figureTokens(segment).find(token => token.includes('%')) ?? null
+  if (key === 'trades') {
+    const ratio = RATIO.exec(segment)
+    if (ratio) return ratio[2]
+    return firstFigure(segment)
+  }
+  return firstFigure(segment)
+}
+
+function figureTokens(segment: string): string[] {
   const pattern = /[+\-\u2212\u2013\u2014]?\d[\d.,]*%?/g
-  let fallback: string | null = null
+  const tokens: string[] = []
   for (const match of segment.matchAll(pattern)) {
     const token = match[0]
     const index = match.index ?? 0
@@ -387,8 +418,12 @@ function firstFigure(segment: string): string | null {
     const after = segment.slice(index + token.length).trimStart()
     if (after.startsWith('/') || before.endsWith('/')) continue
     if (parseMetricValue(token) === null) continue
-    if (token.includes('%')) return token
-    if (!fallback) fallback = token
+    tokens.push(token)
   }
-  return fallback
+  return tokens
+}
+
+function firstFigure(segment: string): string | null {
+  const tokens = figureTokens(segment)
+  return tokens.find(token => token.includes('%')) ?? tokens[0] ?? null
 }

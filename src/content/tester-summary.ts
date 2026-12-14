@@ -3,19 +3,25 @@ import { log } from './log'
 import { cellsIn, cellsInElement, labelKey, type MetricCell } from './metrics-reader'
 import { SEL } from './selectors'
 import type { TesterMetricKey, TesterMetrics, TesterSummary } from '../snapshot/messages'
-import { parseMetricValue } from './metric-value'
+import { parseMetricValue, parseRatio } from './metric-value'
+
+/** A metric a label can name directly. The percentage of Total P&L is read beside its amount. */
+type LabelKey = Exclude<TesterMetricKey, 'netProfitPct'>
 
 /** Canonical aliases, compared against a cell's words rather than its markup. */
-const ALIASES: Record<TesterMetricKey, readonly string[]> = {
-  netProfit: ['net profit', 'net p&l', 'total p&l'],
+const ALIASES: Record<LabelKey, readonly string[]> = {
+  netProfit: ['total p&l', 'total pnl', 'net profit', 'net p&l', 'net pnl'],
   maxDd: ['max equity drawdown', 'max drawdown'],
-  winRate: ['percent profitable', 'win rate', 'profitable trades'],
+  winRate: ['percent profitable', 'win rate'],
   profitFactor: ['profit factor'],
-  trades: ['total trades', 'total closed trades'],
+  trades: ['total trades', 'total closed trades', 'profitable trades'],
 }
 
 /** Metrics whose percentage figure is the one worth showing when a cell prints two. */
-const PREFER_PERCENT = new Set<TesterMetricKey>(['netProfit', 'maxDd', 'winRate'])
+const PREFER_PERCENT = new Set<LabelKey>(['maxDd', 'winRate'])
+
+/** A currency or symbol printed beside an amount, never part of the amount itself. */
+const UNIT_TEXT = /^(?:[A-Z]{2,5}|[$€£¥₹])$/
 
 /** Ceiling on a collapsed report opening before the read is refused. */
 const TESTER_OPEN_WAIT_MS = 2000
@@ -92,27 +98,73 @@ function readFromPanel(): TesterMetrics {
   return metrics
 }
 
-/** Records a cell's figure against the first alias it matches, keeping the first reading. */
+/** Records a cell's figures against the metric its label names, keeping the first reading. */
 function assign(metrics: TesterMetrics, cell: MetricCell): void {
+  const texts = cell.figures.map(figure => (figure.textContent ?? '').trim()).filter(text => parseMetricValue(text) !== null)
+  const ratio = ratioIn(cell)
+  if (ratio && !metrics.trades) metrics.trades = ratio.right
   const key = keyForLabel(cell.label)
-  if (!key || metrics[key]) return
-  const figure = figureText(cell, key)
+  if (!key) return
+  if (key === 'netProfit') {
+    assignNetProfit(metrics, cell, texts)
+    return
+  }
+  if (metrics[key]) return
+  const figure = figureText(texts, key)
   if (figure) metrics[key] = figure
 }
 
+/**
+ * Total P&L prints an amount and a percentage in one card. They are two different facts: the amount
+ * belongs to `netProfit`, the percentage to `netProfitPct`, and neither overwrites the other.
+ */
+function assignNetProfit(metrics: TesterMetrics, cell: MetricCell, texts: readonly string[]): void {
+  if (!metrics.netProfit) {
+    const amount = cell.figures.find(figure => !(figure.textContent ?? '').includes('%'))
+    if (amount) metrics.netProfit = amountText(amount)
+  }
+  if (!metrics.netProfitPct) {
+    const percent = texts.find(text => text.includes('%'))
+    if (percent) metrics.netProfitPct = percent
+  }
+}
+
+/** The amount as the report shows it, with the currency printed beside it when there is one. */
+function amountText(figure: HTMLElement): string {
+  const own = (figure.textContent ?? '').replace(/\s+/g, ' ').trim()
+  const parent = figure.parentElement
+  if (!parent) return own
+  const beside = (parent.textContent ?? '').replace(/\s+/g, ' ').trim()
+  if (!beside.startsWith(own)) return own
+  const unit = beside.slice(own.length).trim()
+  return unit && UNIT_TEXT.test(unit) ? `${own} ${unit}` : own
+}
+
+/** The slash pair a trades cell shows, when it shows one. */
+function ratioIn(cell: MetricCell): { left: string; right: string } | null {
+  for (const figure of cell.figures) {
+    const ratio = parseRatio((figure.textContent ?? '').trim())
+    if (ratio) return ratio
+  }
+  return null
+}
+
 /** Which headline metric a cell's label names, if any. */
-export function keyForLabel(label: string): TesterMetricKey | null {
+export function keyForLabel(label: string): LabelKey | null {
   const words = labelKey(label)
-  for (const key of Object.keys(ALIASES) as TesterMetricKey[]) {
+  for (const key of Object.keys(ALIASES) as LabelKey[]) {
     if (ALIASES[key].includes(words)) return key
   }
   return null
 }
 
-/** The figure to show: a percentage when the metric has one, otherwise its first parsed number. */
-function figureText(cell: MetricCell, key: TesterMetricKey): string | undefined {
-  const texts = cell.figures.map(figure => (figure.textContent ?? '').trim()).filter(text => parseMetricValue(text) !== null)
+/** The figure to show: a percentage when the metric has one, a count for trades, else the first. */
+function figureText(texts: readonly string[], key: LabelKey): string | undefined {
   if (!texts.length) return undefined
+  if (key === 'trades') {
+    const count = texts.find(text => !text.includes('%') && !/[.,]/.test(text))
+    return count ?? texts.find(text => !text.includes('%'))
+  }
   if (PREFER_PERCENT.has(key)) {
     const percent = texts.find(text => text.includes('%'))
     if (percent) return percent

@@ -13,7 +13,7 @@ const workspace = await mkdtemp(path.join(tmpdir(), 'nk618-metric-'))
 try {
   const outfile = path.join(workspace, 'metric.mjs')
   await build({ entryPoints: [path.join(root, 'src/content/metric-value.ts')], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'warning' })
-  const { parseMetricValue } = await import(pathToFileURL(outfile).href)
+  const { parseMetricValue, parseRatio } = await import(pathToFileURL(outfile).href)
 
   const accepted = [
     ['+142.4%', 142.4],
@@ -34,7 +34,15 @@ try {
   const refused = ['', '—', '–', '-', 'N/A', '46/95', '37/99', '+1,210.26 USDT', 'about 12', '12 trades']
   for (const text of refused) assert.equal(parseMetricValue(text), null, `"${text}" must not be coerced into a number`)
 
-  console.log(`Metric value: ${accepted.length} formats accepted, ${refused.length} non-figures refused`)
+  // A slash pair is two counts, and the trades total is the count on the right.
+  assert.deepEqual(parseRatio('37/99'), { left: '37', right: '99' })
+  assert.deepEqual(parseRatio('37 / 99'), { left: '37', right: '99' }, 'spaces around the slash are ignored')
+  assert.deepEqual(parseRatio('9/17'), { left: '9', right: '17' })
+  for (const text of ['46/95 37.37%', '99', '+142.4%', '—', '']) {
+    assert.equal(parseRatio(text), null, `"${text}" is not a ratio on its own`)
+  }
+
+  console.log(`Metric value: ${accepted.length} formats accepted, ${refused.length} non-figures refused, ratios split into both counts`)
 } finally {
   await rm(workspace, { recursive: true, force: true })
 }

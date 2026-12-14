@@ -25,3 +25,15 @@ export function parseMetricValue(text: string): number | null {
   const value = Number.parseFloat(normalised)
   return Number.isFinite(value) ? value + 0 : null
 }
+
+/**
+ * A slash-delimited pair of counts, the way the trades cell prints it ("37/99").
+ *
+ * The value parser refuses a ratio on purpose: it is two counts, not one number, and the total
+ * trades is the count on the right of the slash.
+ */
+export function parseRatio(text: string): { left: string; right: string } | null {
+  const compact = text.replace(/\s/g, '').replace(/[\u2212\u2013\u2014\uFF0D]/g, '-')
+  const match = /^(\d[\d.,]*)\/(\d[\d.,]*)$/.exec(compact)
+  return match ? { left: match[1], right: match[2] } : null
+}
