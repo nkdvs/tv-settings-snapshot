@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <title>NK618 — Settings Snapshot</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <div class="shell" id="shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-mark" src="../brand/nk-logo.png" alt="NK618" />
+        <div class="brand-text">
+          <div class="brand-name"><span class="brand-nk">NK</span><span class="brand-618">618</span></div>
+          <div class="brand-sub">Settings Snapshot</div>
+        </div>
+      </div>
+      <button id="gear" class="gear" type="button" title="Settings" aria-label="Settings">⚙</button>
+    </header>
+
+    <nav class="tabs" aria-label="Views">
+      <button id="tab-import" class="tab is-active" type="button">Import / Export</button>
+      <button id="tab-presets" class="tab" type="button">Presets (<span id="preset-count-tab">0</span>)</button>
+    </nav>
+
+    <main class="content">
+      <section id="view-import" class="view">
+        <article class="card">
+          <div class="card-head">
+            <span class="card-icon">⚙</span>
+            <h2>Active Settings Window</h2>
+            <span class="state"><span id="dialog-dot" class="dot dot-idle"></span><span id="dialog-state">No chart tab</span></span>
+            <button id="refresh-status" class="icon-btn" type="button" title="Refresh" aria-label="Refresh">↻</button>
+          </div>
+          <div class="card-body">
+            <div class="script-row">
+              <div class="script-copy">
+                <div id="script-title" class="script-title">No settings window</div>
+                <div id="color-note" class="muted-note" hidden></div>
+              </div>
+              <span id="input-count" class="badge">0 inputs</span>
+            </div>
+            <div class="btn-row">
+              <button id="export-csv" class="btn btn-gold" type="button" disabled>Export CSV</button>
+              <button id="import-csv" class="btn btn-secondary" type="button" disabled>Import CSV</button>
+            </div>
+            <p class="safe-note">Fills open dialog only · Click OK on chart to apply.</p>
+            <details id="load-diff" class="diff-strip" hidden>
+              <summary id="load-diff-summary"></summary>
+              <div id="load-diff-list" class="mini-diff"></div>
+            </details>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <span class="card-icon gold">★</span>
+            <h2>Save to Presets</h2>
+          </div>
+          <div class="card-body">
+            <label class="field">Preset name
+              <input id="preset-name" type="text" maxlength="80" placeholder="Guarded Accumulation · 4H" />
+            </label>
+            <label class="field">Tags (optional)
+              <input id="preset-tags" type="text" placeholder="4H, Guarded, Gold" />
+            </label>
+            <label class="check-row"><input id="attach-results" type="checkbox" /><span>Attach Strategy Tester results</span></label>
+            <p id="attach-help" class="help">Reads headline tester metrics once when saving. Falls back softly to manual entry if TradingView's layout changes.</p>
+            <button id="save-preset" class="btn btn-gold btn-block" type="button">Save preset</button>
+          </div>
+        </article>
+      </section>
+
+      <section id="view-presets" class="view" hidden>
+        <div class="presets-toolbar">
+          <label class="field field-inline"><span>Script</span>
+            <select id="script-filter"></select>
+          </label>
+          <div class="search-row">
+            <input id="preset-search" type="search" placeholder="Search name, tags, notes..." />
+            <select id="sort-order" aria-label="Sort presets">
+              <option value="pinned-newest">Pinned &amp; Newest</option>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="name">Name A–Z</option>
+              <option value="script">Script A–Z</option>
+            </select>
+          </div>
+          <div class="action-bar">
+            <span id="preset-count-label" class="muted">0 presets stored locally</span>
+            <button id="save-current" class="btn btn-gold btn-small" type="button">+ Save current</button>
+          </div>
+        </div>
+        <div id="preset-list" class="preset-list"></div>
+        <p id="empty-presets" class="empty" hidden>No presets yet. Save the open settings window to start a library.</p>
+
+        <section id="results-editor" class="subview" hidden>
+          <div class="subview-head">
+            <h3 id="results-title">Tester results</h3>
+            <button id="results-close" class="icon-btn" type="button" title="Close" aria-label="Close results editor">×</button>
+          </div>
+          <div id="results-banner" class="banner" hidden></div>
+          <label class="field">Quick paste
+            <textarea id="quick-paste" rows="4" placeholder="Paste Strategy Tester or ledger text here"></textarea>
+          </label>
+          <button id="extract-numbers" class="btn btn-secondary btn-small" type="button">Extract numbers</button>
+          <div class="kpi-grid">
+            <label class="field">Net Profit<input id="kpi-net-profit" type="text" placeholder="+12.4%" /></label>
+            <label class="field">Max DD<input id="kpi-max-dd" type="text" placeholder="-8.2%" /></label>
+            <label class="field">Win Rate<input id="kpi-win-rate" type="text" placeholder="68.4%" /></label>
+            <label class="field">PF<input id="kpi-profit-factor" type="text" placeholder="2.14" /></label>
+            <label class="field">Trades<input id="kpi-trades" type="text" placeholder="46" /></label>
+          </div>
+          <label class="field">Notes / Custom KPIs
+            <textarea id="results-notes" rows="3" placeholder="Anything worth remembering about these figures"></textarea>
+          </label>
+          <div class="btn-row">
+            <button id="clear-results" class="btn btn-secondary" type="button">Clear results</button>
+            <button id="save-results" class="btn btn-gold" type="button">Save results</button>
+          </div>
+        </section>
+
+        <section id="diff-view" class="subview" hidden>
+          <div class="subview-head">
+            <h3 id="diff-title">Diff</h3>
+            <button id="diff-close" class="icon-btn" type="button" title="Close" aria-label="Close diff">×</button>
+          </div>
+          <label class="field field-inline"><span>Compare against</span>
+            <select id="diff-target"></select>
+          </label>
+          <div id="diff-list" class="diff-table"></div>
+          <p id="diff-empty" class="empty" hidden>No differences.</p>
+          <button id="apply-diff" class="btn btn-gold btn-block" type="button" disabled>Apply 0 changes</button>
+        </section>
+      </section>
+
+      <section id="view-settings" class="view" hidden>
+        <article class="card">
+          <div class="card-head"><span class="card-icon">🎨</span><h2>Appearance</h2></div>
+          <div class="card-body">
+            <label class="field field-inline"><span>Theme</span>
+              <select id="theme-select">
+                <option value="dark">NK Obsidian Dark</option>
+                <option value="light">Warm Light</option>
+              </select>
+            </label>
+            <label class="check-row"><input id="compact-cards" type="checkbox" /><span>Compact preset cards<em>Hide notes and collapse metric wells for denser lists.</em></span></label>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><span class="card-icon">📊</span><h2>Capture &amp; Apply Defaults</h2></div>
+          <div class="card-body">
+            <label class="check-row"><input id="auto-attach" type="checkbox" /><span>Auto-attach Tester results on save<em>Reads headline tester metrics once when saving. Falls back softly to manual or paste entry if TradingView's layout changes.</em></span></label>
+            <label class="check-row"><input id="show-diff" type="checkbox" /><span>Show diff summary after load</span></label>
+            <label class="field field-inline"><span>Default preset sort</span>
+              <select id="default-sort">
+                <option value="pinned-newest">Pinned &amp; Newest</option>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="name">Name A–Z</option>
+                <option value="script">Script A–Z</option>
+              </select>
+            </label>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><span class="card-icon">🗄️</span><h2>Storage &amp; Backup</h2></div>
+          <div class="card-body">
+            <p id="storage-summary" class="muted">0 presets · 0 KB used (10 MB local quota)</p>
+            <div class="btn-row">
+              <button id="import-pack" class="btn btn-secondary" type="button">Import pack</button>
+              <button id="export-all" class="btn btn-secondary" type="button">Export all</button>
+            </div>
+            <input id="pack-file" type="file" accept=".json,application/json" hidden />
+            <button id="clear-presets" class="btn btn-danger btn-block" type="button">Clear all presets</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><span class="card-icon">🔑</span><h2>NK618 Edition</h2></div>
+          <div class="card-body">
+            <p id="edition-status" class="muted">Phase 1 · unlimited presets on this device.</p>
+            <label class="field">License key
+              <input id="license-key" type="text" placeholder="Enter license key..." />
+            </label>
+            <button id="activate-license" class="btn btn-secondary btn-block" type="button">Activate</button>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" hidden>
+      <span id="toast-text"></span>
+      <button id="toast-close" class="toast-close" type="button" aria-label="Dismiss">×</button>
+    </div>
+
+    <footer class="footer">
+      <span class="foot-dot" aria-hidden="true"></span>
+      <span>NK618 Trading Tools · Local only</span>
+      <span id="version"></span>
+    </footer>
+  </div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

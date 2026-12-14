@@ -1,0 +1,19 @@
+{
+  "name": "nk618-settings-snapshot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NK618 Settings Snapshot — a two-tab Chrome side panel for saving, comparing, and exporting/importing TradingView indicator and strategy settings.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "test": "node scripts/check-csv.mjs && node scripts/check-plan.mjs && node scripts/check-metric-value.mjs && node scripts/check-presets.mjs && node scripts/check-panel-ids.mjs && node scripts/check-clue-based-waits.mjs && node scripts/check-isolation.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.5",
+    "esbuild": "^0.28.2",
+    "sharp": "^0.35.5",
+    "typescript": "^7.0.2"
+  }
+}

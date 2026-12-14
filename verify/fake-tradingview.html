@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>NK618 fake chart</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Segoe UI", Arial, sans-serif; }
+    body { margin: 0; padding: 14px; background: #0a0a0c; color: #e8e8ec; font-size: 12px; }
+    h1 { margin: 0 0 6px; font-size: 15px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+    button { padding: 6px 9px; border: 1px solid #34343a; border-radius: 6px; background: #17171b; color: #f3f3f5; cursor: pointer; }
+    button:hover { border-color: #e5a235; }
+    #overlap-manager-root { min-height: 26px; }
+    #overlap-manager-root:empty::after { content: 'the settings window is closed'; color: #6c6c74; }
+    [data-name="indicator-properties-dialog"] { width: 430px; margin-top: 8px; border: 1px solid #3a3a40; border-radius: 8px; background: #17171b; padding: 12px; }
+    [data-name="indicator-properties-dialog"] .title-1 { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+    .tabs-1 { display: flex; gap: 6px; margin-bottom: 8px; }
+    .tabs-1 button { border: 1px solid #34343a; }
+    .tabs-1 button.selected-1 { border-color: #e5a235; color: #e5a235; }
+    .content-1 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+    .content-1 > div { padding: 3px 0; }
+    .content-1 input[type="text"], .content-1 input[type="number"], .content-1 input:not([type]) { width: 100%; padding: 4px 6px; background: #09090b; color: #f3f3f5; border: 1px solid #34343a; border-radius: 4px; }
+    .content-1 [role="combobox"] { width: 100%; text-align: left; }
+    .footer-1 { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+    #bottom-area { margin-top: 16px; }
+    .bottom-widgetbar-content.backtesting { border: 1px solid #3a3a40; border-radius: 8px; padding: 10px; background: #111114; }
+    .js-hidden { display: none; }
+    .strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .containerCell-x { min-width: 104px; padding: 6px 8px; border: 1px solid #2c2c31; border-radius: 6px; background: #09090b; }
+    .title-x { color: #9a9aa2; font-size: 10px; }
+    .value-x { font-size: 13px; font-weight: 700; margin-right: 5px; }
+    .value-x.alt { color: #8e8e93; font-size: 11px; font-weight: 400; }
+    #loose-metrics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    pre { margin: 12px 0 0; padding: 10px; background: #111114; border: 1px solid #2c2c31; border-radius: 8px; white-space: pre-wrap; color: #b9b9c1; font-size: 11px; }
+    #state { color: #e5a235; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <h1>NK618 fake chart</h1>
+  <div class="controls">
+    <button id="open-settings" type="button">Open settings</button>
+    <button id="close-settings" type="button">Close settings</button>
+    <button id="toggle-tester" type="button">Toggle tester</button>
+    <button data-mode="tier1" type="button">Tier 1</button>
+    <button data-mode="tier2" type="button">Tier 2 only</button>
+    <button data-mode="tier3" type="button">Tier 3 layout break</button>
+    <button data-mode="none" type="button">No tester</button>
+  </div>
+  <div id="state">No settings window open · submits: 0</div>
+
+  <div id="overlap-manager-root"></div>
+
+  <div id="bottom-area">
+    <div class="bottom-widgetbar-content backtesting" id="report-panel">
+      <div><button data-qa-id="backtesting" type="button">Strategy report</button></div>
+      <div id="strips"></div>
+      <div id="loose-metrics"></div>
+    </div>
+  </div>
+
+  <pre>
+Smoke test
+1. npm run build
+2. In this page's console, stub the extension APIs and inject the built content script:
+
+window.__logs = []
+window.chrome = {
+  runtime: {
+    id: 'fake',
+    onMessage: { addListener: listener => { window.__listener = listener } },
+    sendMessage: async () => { throw new Error('no panel here') },
+  },
+}
+const script = document.createElement('script')
+script.src = '../extension/content.js'
+document.body.appendChild(script)
+window.__send = command => new Promise(resolve => window.__listener(command, {}, resolve))
+window.__openDialog = () => document.getElementById('open-settings').click()
+
+3. await __send({ kind: 'status' })
+4. await __send({ kind: 'exportCsv' })            // returns CSV text; check __fake.submitCount() is still 0
+5. await __send({ kind: 'importCsv', csv: 'Name,Value\n"Slow MA Length",25\n"Plot MAs",false\n' })
+   // the dialog fields change, __fake.submitCount() stays 0, and the dialog stays open
+6. await __send({ kind: 'readForPreset', attachResults: true })   // returns settings and a tester summary
+7. Click Tier 2 only, then repeat step 6: the summary source is "fallback".
+   Click Tier 3 layout break: the summary is ok:false with reason "layout-changed".
+   Click No tester: the summary is ok:false with reason "no-tester".
+
+A pass: export returns Name,Value rows; import changes fields without submitting; status reports
+dialogOpen true, the script title "Investor DCA", the skipped colour count and the input count.
+</pre>
+
+  <script>
+    const root = document.getElementById('overlap-manager-root')
+    const strips = document.getElementById('strips')
+    const loose = document.getElementById('loose-metrics')
+    const reportPanel = document.getElementById('report-panel')
+    const bottomArea = document.getElementById('bottom-area')
+    const state = document.getElementById('state')
+    const values = { 'Slow MA Length': 20, 'Struct Length': 30, Source: 'close', 'Plot MAs': true, Label: 'DCA', Start: '2020-01-01' }
+    let submitCount = 0
+    let mode = 'tier1'
+
+    function refreshState() {
+      const dialog = document.querySelector('[data-name="indicator-properties-dialog"]')
+      state.textContent = `${dialog ? 'Settings open' : 'No settings window open'} · submits: ${submitCount} · mode: ${mode}`
+    }
+
+    function metric(label, figures) {
+      const cell = document.createElement('div')
+      cell.className = 'containerCell-x'
+      const title = document.createElement('div')
+      title.className = 'title-x'
+      title.textContent = label
+      cell.appendChild(title)
+      figures.forEach((figure, index) => {
+        const span = document.createElement('span')
+        span.className = index === 0 ? 'value-x' : 'value-x alt'
+        span.textContent = figure
+        cell.appendChild(span)
+      })
+      return cell
+    }
+
+    function allCells() {
+      return [
+        metric('Net Profit', ['+142.4%', '+1,420.00']),
+        metric('Max Drawdown', ['\u221211.2%', '\u22121,240.50']),
+        metric('Percent Profitable', ['68.4%', '46/95']),
+        metric('Profit Factor', ['2.14']),
+        metric('Total Trades', ['46']),
+      ]
+    }
+
+    function setMode(next) {
+      mode = next
+      strips.replaceChildren()
+      loose.replaceChildren()
+      bottomArea.hidden = false
+      reportPanel.classList.remove('js-hidden')
+      if (next === 'tier1') {
+        const strip = document.createElement('div')
+        strip.className = 'strip'
+        strip.setAttribute('data-qa-id', 'strategy-key-facts')
+        strip.append(...allCells())
+        strips.appendChild(strip)
+        const summary = document.createElement('div')
+        summary.className = 'strip'
+        summary.setAttribute('data-qa-id', 'strategy-report-summary')
+        summary.append(metric('Profit Factor', ['2.14']), metric('Total Trades', ['46']))
+        strips.appendChild(summary)
+      } else if (next === 'tier2') {
+        loose.append(...allCells())
+      } else if (next === 'none') {
+        bottomArea.hidden = true
+      }
+      refreshState()
+    }
+
+    function dialogOpen() {
+      return Boolean(document.querySelector('[data-name="indicator-properties-dialog"]'))
+    }
+
+    function closeDialog() {
+      root.replaceChildren()
+      refreshState()
+    }
+
+    function openDialog() {
+      const dialog = document.createElement('div')
+      dialog.setAttribute('data-name', 'indicator-properties-dialog')
+      dialog.innerHTML = `
+        <div class="container-1"><div class="title-1">Investor DCA</div></div>
+        <div class="tabs-1"><button id="inputs" class="selected-1" type="button">Inputs</button><button id="style" type="button">Style</button></div>
+        <div class="content-1">
+          <div class="cell-first-a">Slow MA Length</div>
+          <div class="cell-b"><input inputmode="numeric" data-key="Slow MA Length" value="20" /></div>
+          <div class="cell-first-c">Struct Length</div>
+          <div class="cell-d"><input inputmode="numeric" data-key="Struct Length" value="30" /></div>
+          <div class="cell-first-e">Source</div>
+          <div class="cell-f"><button type="button" role="combobox" data-key="Source">close</button></div>
+          <div class="cell-fill-g">Plot MAs<input type="checkbox" data-key="Plot MAs" checked /></div>
+          <div class="cell-first-h">Label</div>
+          <div class="cell-i"><input type="text" data-key="Label" value="DCA" /></div>
+          <div class="cell-first-j">Back Test Start Date</div>
+          <div class="cell-k"><div data-qa-id="date-picker-wrapper"><input type="text" data-key="Start" value="2020-01-01" /></div></div>
+          <div class="cell-first-l">Up Color</div>
+          <div class="cell-m"><button type="button" data-name="color-select">colour</button></div>
+          <div class="cell-titleWrap-n">Section heading</div>
+          <div class="cell-topCenter-o">A row whose label and value share one cell</div>
+        </div>
+        <div class="footer-1"><button id="cancel" type="button">Cancel</button><button type="button" data-qa-id="submit-button">Ok</button></div>`
+      root.replaceChildren(dialog)
+
+      dialog.querySelectorAll('input').forEach(input => {
+        const key = input.dataset.key
+        if (!key) return
+        if (input.type === 'checkbox') input.addEventListener('change', () => { values[key] = input.checked })
+        else input.addEventListener('input', () => { values[key] = input.value })
+      })
+      dialog.querySelectorAll('button[role="combobox"]').forEach(button => {
+        button.addEventListener('click', () => openMenu(button))
+      })
+      dialog.querySelector('#inputs').addEventListener('click', () => selectTab(dialog, 'inputs'))
+      dialog.querySelector('#style').addEventListener('click', () => selectTab(dialog, 'style'))
+      dialog.querySelector('#cancel').addEventListener('click', closeDialog)
+      dialog.querySelector('[data-qa-id="submit-button"]').addEventListener('click', () => {
+        submitCount += 1
+        window.__fake.applied = { ...values }
+        closeDialog()
+      })
+      refreshState()
+    }
+
+    function selectTab(dialog, id) {
+      dialog.querySelectorAll('.tabs-1 button').forEach(button => button.classList.toggle('selected-1', button.id === id))
+    }
+
+    function openMenu(button) {
+      document.querySelectorAll('[role="listbox"]').forEach(list => list.remove())
+      const list = document.createElement('div')
+      list.setAttribute('role', 'listbox')
+      Object.assign(list.style, { position: 'fixed', top: `${button.getBoundingClientRect().bottom + 2}px`, left: `${button.getBoundingClientRect().left}px`, background: '#17171b', border: '1px solid #34343a', borderRadius: '4px', padding: '4px', zIndex: 10 })
+      for (const option of ['close', 'open', 'hlc3']) {
+        const item = document.createElement('div')
+        item.setAttribute('role', 'option')
+        item.textContent = option
+        Object.assign(item.style, { padding: '3px 8px', cursor: 'pointer' })
+        item.addEventListener('click', () => {
+          button.textContent = option
+          values[button.dataset.key] = option
+          list.remove()
+        })
+        list.appendChild(item)
+      }
+      document.body.appendChild(list)
+    }
+
+    document.getElementById('open-settings').addEventListener('click', openDialog)
+    document.getElementById('close-settings').addEventListener('click', closeDialog)
+    const panelToggle = document.querySelector('[data-qa-id="backtesting"]')
+    panelToggle.addEventListener('click', () => {
+      reportPanel.classList.toggle('js-hidden')
+      refreshState()
+    })
+    document.getElementById('toggle-tester').addEventListener('click', () => {
+      panelToggle.click()
+    })
+    document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => setMode(button.dataset.mode)))
+
+    window.__fake = {
+      openDialog,
+      closeDialog,
+      submitCount: () => submitCount,
+      dialogOpen,
+      mode: () => mode,
+      setMode,
+      collapse: on => {
+        reportPanel.classList.toggle('js-hidden', Boolean(on))
+        refreshState()
+      },
+      values: () => ({ ...values }),
+      applied: null,
+      setMetric(label, text) {
+        const cell = [...document.querySelectorAll('.containerCell-x')].find(node => node.textContent.includes(label))
+        const figure = cell?.querySelector('.value-x')
+        if (figure) figure.textContent = text
+      },
+    }
+
+    setMode('tier1')
+    refreshState()
+  </script>
+</body>
+</html>

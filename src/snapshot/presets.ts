@@ -1,0 +1,363 @@
+import type { Setting } from '../content/read'
+import { parseMetricValue } from '../content/metric-value'
+import type { DiffRow, TesterMetrics, TesterSource } from './messages'
+
+export const PRESETS_KEY = 'nk618:presets'
+export const PREFS_KEY = 'nk618:prefs'
+export const SCHEMA_VERSION = 1
+export const ALL_SCRIPTS = 'All Scripts'
+
+export type SortOrder = 'pinned-newest' | 'newest' | 'oldest' | 'name' | 'script'
+
+export interface PresetResults {
+  source: TesterSource
+  capturedAt: number
+  metrics: TesterMetrics
+}
+
+export interface Preset {
+  id: string
+  name: string
+  scriptTitle: string
+  tags: string[]
+  notes: string
+  pinned: boolean
+  createdAt: number
+  updatedAt: number
+  settings: Setting[]
+  results?: PresetResults
+}
+
+export interface PresetStore {
+  schema: 1
+  presets: Preset[]
+}
+
+export interface Prefs {
+  theme: 'dark' | 'light'
+  compactCards: boolean
+  autoAttachResults: boolean
+  showDiffSummary: boolean
+  defaultSort: SortOrder
+}
+
+export const DEFAULT_PREFS: Prefs = {
+  theme: 'dark',
+  compactCards: false,
+  autoAttachResults: false,
+  showDiffSummary: true,
+  defaultSort: 'pinned-newest',
+}
+
+const TAGS_LIMIT = 12
+const NAME_LIMIT = 80
+
+export function sanitizePrefs(value: unknown): Prefs {
+  const source = typeof value === 'object' && value !== null ? (value as Partial<Prefs>) : {}
+  return {
+    theme: source.theme === 'light' ? 'light' : 'dark',
+    compactCards: source.compactCards === true,
+    autoAttachResults: source.autoAttachResults === true,
+    showDiffSummary: source.showDiffSummary !== false,
+    defaultSort: isSortOrder(source.defaultSort) ? source.defaultSort : DEFAULT_PREFS.defaultSort,
+  }
+}
+
+function isSortOrder(value: unknown): value is SortOrder {
+  return value === 'pinned-newest' || value === 'newest' || value === 'oldest' || value === 'name' || value === 'script'
+}
+
+export function newPresetId(now = Date.now()): string {
+  return `p_${now.toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+export interface NewPresetInput {
+  name: string
+  scriptTitle: string
+  settings: Setting[]
+  tags?: string[]
+  notes?: string
+  results?: PresetResults
+}
+
+export function createPreset(input: NewPresetInput, now = Date.now(), id = newPresetId(now)): Preset {
+  const name = input.name.trim().slice(0, NAME_LIMIT)
+  if (!name) throw new Error('A preset needs a name.')
+  return {
+    id,
+    name,
+    scriptTitle: input.scriptTitle.trim() || 'Unknown script',
+    tags: cleanTags(input.tags ?? []),
+    notes: (input.notes ?? '').trim(),
+    pinned: false,
+    createdAt: now,
+    updatedAt: now,
+    settings: input.settings.map(cleanSetting),
+    ...(input.results ? { results: cleanResults(input.results) } : {}),
+  }
+}
+
+function cleanSetting(setting: Setting): Setting {
+  return { label: String(setting.label), value: setting.value }
+}
+
+function cleanTags(tags: string[]): string[] {
+  const seen = new Set<string>()
+  for (const tag of tags) {
+    const clean = String(tag).trim()
+    if (clean) seen.add(clean)
+  }
+  return [...seen].slice(0, TAGS_LIMIT)
+}
+
+function cleanResults(results: PresetResults): PresetResults {
+  const metrics: TesterMetrics = {}
+  for (const [key, value] of Object.entries(results.metrics)) {
+    if (typeof value === 'string' && value.trim()) metrics[key as keyof TesterMetrics] = value.trim()
+  }
+  return { source: results.source, capturedAt: results.capturedAt, metrics }
+}
+
+export function addPreset(list: Preset[], preset: Preset): Preset[] {
+  return [...list.filter(item => item.id !== preset.id), preset]
+}
+
+export function updatePreset(list: Preset[], id: string, patch: Partial<Preset>, now = Date.now()): Preset[] {
+  return list.map(item => (item.id === id ? { ...item, ...patch, id, updatedAt: now } : item))
+}
+
+export function renamePreset(list: Preset[], id: string, name: string, now = Date.now()): Preset[] {
+  const clean = name.trim().slice(0, NAME_LIMIT)
+  if (!clean) throw new Error('A preset needs a name.')
+  return updatePreset(list, id, { name: clean }, now)
+}
+
+export function setPinned(list: Preset[], id: string, pinned: boolean, now = Date.now()): Preset[] {
+  return updatePreset(list, id, { pinned }, now)
+}
+
+export function deletePreset(list: Preset[], id: string): Preset[] {
+  return list.filter(item => item.id !== id)
+}
+
+/**
+ * Pairs two settings lists by title occurrence, which is how a snapshot is applied. A row changed
+ * when the value differs, when it exists on one side only, or when it is a new occurrence.
+ */
+export function diffSettings(from: readonly Setting[], to: readonly Setting[]): DiffRow[] {
+  const titles: string[] = []
+  for (const setting of [...from, ...to]) if (!titles.includes(setting.label)) titles.push(setting.label)
+  const fromBuckets = bucketByTitle(from)
+  const toBuckets = bucketByTitle(to)
+  const rows: DiffRow[] = []
+  for (const title of titles) {
+    const before = fromBuckets.get(title) ?? []
+    const after = toBuckets.get(title) ?? []
+    const count = Math.max(before.length, after.length)
+    for (let occurrence = 0; occurrence < count; occurrence++) {
+      const fromValue = before[occurrence]?.value ?? null
+      const toValue = after[occurrence]?.value ?? null
+      rows.push({ label: title, occurrence, from: fromValue, to: toValue, changed: toValue !== null && !sameValue(fromValue, toValue) })
+    }
+  }
+  return rows
+}
+
+function bucketByTitle(settings: readonly Setting[]): Map<string, Setting[]> {
+  const buckets = new Map<string, Setting[]>()
+  for (const setting of settings) {
+    const list = buckets.get(setting.label)
+    if (list) list.push(setting)
+    else buckets.set(setting.label, [setting])
+  }
+  return buckets
+}
+
+function sameValue(first: unknown, second: unknown): boolean {
+  if (first === null || second === null || first === undefined || second === undefined) return first === second
+  return String(first).trim().toLowerCase() === String(second).trim().toLowerCase()
+}
+
+export function changedRows(rows: readonly DiffRow[]): DiffRow[] {
+  return rows.filter(row => row.changed)
+}
+
+export interface PresetFilter {
+  script?: string
+  query?: string
+  sort?: SortOrder
+}
+
+export function filterAndSortPresets(presets: readonly Preset[], filter: PresetFilter = {}): Preset[] {
+  const script = filter.script && filter.script !== ALL_SCRIPTS ? filter.script : null
+  const query = (filter.query ?? '').trim().toLowerCase()
+  const matched = presets.filter(preset => {
+    if (script && preset.scriptTitle !== script) return false
+    if (!query) return true
+    const haystack = [preset.name, preset.scriptTitle, preset.notes, preset.tags.join(' ')].join(' ').toLowerCase()
+    return haystack.includes(query)
+  })
+  return matched.sort(comparator(filter.sort ?? DEFAULT_PREFS.defaultSort))
+}
+
+function comparator(sort: SortOrder): (a: Preset, b: Preset) => number {
+  switch (sort) {
+    case 'newest':
+      return (a, b) => b.updatedAt - a.updatedAt
+    case 'oldest':
+      return (a, b) => a.updatedAt - b.updatedAt
+    case 'name':
+      return (a, b) => a.name.localeCompare(b.name)
+    case 'script':
+      return (a, b) => a.scriptTitle.localeCompare(b.scriptTitle) || a.name.localeCompare(b.name)
+    case 'pinned-newest':
+    default:
+      return (a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt
+  }
+}
+
+export function scriptNames(presets: readonly Preset[]): string[] {
+  return [...new Set(presets.map(preset => preset.scriptTitle))].sort((a, b) => a.localeCompare(b))
+}
+
+export function exportPackJson(presets: readonly Preset[], now = Date.now()): string {
+  return JSON.stringify({ schema: SCHEMA_VERSION, exportedAt: new Date(now).toISOString(), presets }, null, 2)
+}
+
+export function sanitizePresetStore(value: unknown): PresetStore {
+  const source = typeof value === 'object' && value !== null ? (value as { presets?: unknown }) : {}
+  const list = Array.isArray(source.presets) ? source.presets : []
+  const presets: Preset[] = []
+  for (const entry of list) {
+    try {
+      const preset = readPreset(entry)
+      if (preset.id && !presets.some(known => known.id === preset.id)) presets.push(preset)
+    } catch {
+      // A damaged row is dropped rather than making the whole library unreadable.
+    }
+  }
+  return { schema: SCHEMA_VERSION, presets }
+}
+
+export interface ImportPackResult {
+  presets: Preset[]
+  added: number
+  collisions: number
+}
+
+/** Validates a pack and merges it, giving any colliding id a fresh one rather than replacing. */
+export function importPackJson(text: string, existing: readonly Preset[], idFactory: () => string = newPresetId): ImportPackResult {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new Error('That file is not valid JSON.')
+  }
+  const source = Array.isArray(parsed) ? parsed : (parsed as { presets?: unknown })?.presets
+  if (!Array.isArray(source)) throw new Error('That file is not a preset pack.')
+  const schema = (parsed as { schema?: unknown })?.schema
+  if (schema !== undefined && schema !== SCHEMA_VERSION) throw new Error(`That pack uses schema ${String(schema)}; this version reads schema ${SCHEMA_VERSION}.`)
+  const taken = new Set(existing.map(preset => preset.id))
+  const added: Preset[] = []
+  let collisions = 0
+  for (const entry of source) {
+    const preset = readPreset(entry)
+    let id = preset.id
+    if (!id || taken.has(id)) {
+      id = idFactory()
+      while (taken.has(id)) id = idFactory()
+      collisions += 1
+    }
+    taken.add(id)
+    added.push({ ...preset, id })
+  }
+  return { presets: [...existing, ...added], added: added.length, collisions }
+}
+
+function readPreset(value: unknown): Preset {
+  if (typeof value !== 'object' || value === null) throw new Error('A preset in that pack is not an object.')
+  const source = value as Record<string, unknown>
+  if (typeof source.name !== 'string' || !source.name.trim()) throw new Error('A preset in that pack has no name.')
+  if (!Array.isArray(source.settings)) throw new Error(`Preset "${source.name}" has no settings list.`)
+  const settings = source.settings.map(setting => readSetting(setting, source.name as string))
+  const now = Date.now()
+  const results = source.results === undefined ? undefined : readResults(source.results, source.name)
+  return {
+    id: typeof source.id === 'string' ? source.id : '',
+    name: source.name.trim().slice(0, NAME_LIMIT),
+    scriptTitle: typeof source.scriptTitle === 'string' && source.scriptTitle.trim() ? source.scriptTitle.trim() : 'Unknown script',
+    tags: Array.isArray(source.tags) ? cleanTags(source.tags.filter(tag => typeof tag === 'string') as string[]) : [],
+    notes: typeof source.notes === 'string' ? source.notes : '',
+    pinned: source.pinned === true,
+    createdAt: typeof source.createdAt === 'number' ? source.createdAt : now,
+    updatedAt: typeof source.updatedAt === 'number' ? source.updatedAt : now,
+    settings,
+    ...(results ? { results } : {}),
+  }
+}
+
+function readSetting(value: unknown, presetName: string): Setting {
+  if (typeof value !== 'object' || value === null) throw new Error(`Preset "${presetName}" has a malformed setting.`)
+  const source = value as Record<string, unknown>
+  if (typeof source.label !== 'string' || !source.label) throw new Error(`Preset "${presetName}" has a setting with no name.`)
+  const kind = typeof source.value
+  if (kind !== 'string' && kind !== 'number' && kind !== 'boolean') throw new Error(`Preset "${presetName}" has a setting with no value.`)
+  return { label: source.label, value: source.value as string | number | boolean }
+}
+
+function readResults(value: unknown, presetName: unknown): PresetResults {
+  if (typeof value !== 'object' || value === null) throw new Error(`Preset "${String(presetName)}" has malformed results.`)
+  const source = value as Record<string, unknown>
+  const metrics: TesterMetrics = {}
+  if (typeof source.metrics === 'object' && source.metrics !== null) {
+    for (const [key, figure] of Object.entries(source.metrics)) if (typeof figure === 'string' && figure.trim()) metrics[key as keyof TesterMetrics] = figure.trim()
+  }
+  const origin = source.source === 'tester' || source.source === 'fallback' || source.source === 'manual' ? source.source : 'manual'
+  return { source: origin, capturedAt: typeof source.capturedAt === 'number' ? source.capturedAt : Date.now(), metrics }
+}
+
+/**
+ * Reads the five headline KPIs out of pasted report or ledger text. A token beside a slash is a
+ * ratio, not a metric; percentages win when a segment prints both.
+ */
+export function parseQuickPasteResults(text: string): TesterMetrics {
+  const metrics: TesterMetrics = {}
+  const lines = String(text).split(/\r?\n|\t|\|/)
+  for (const key of Object.keys(ALIASES) as (keyof typeof ALIASES)[]) {
+    for (const line of lines) {
+      if (metrics[key]) break
+      for (const alias of ALIASES[key]) {
+        const at = line.toLowerCase().indexOf(alias)
+        if (at === -1) continue
+        const figure = firstFigure(line.slice(at + alias.length))
+        if (figure) metrics[key] = figure
+        if (metrics[key]) break
+      }
+    }
+  }
+  return metrics
+}
+
+const ALIASES: Record<keyof TesterMetrics, readonly string[]> = {
+  netProfit: ['net profit', 'net p&l', 'total p&l'],
+  maxDd: ['max equity drawdown', 'max drawdown'],
+  winRate: ['percent profitable', 'win rate', 'profitable trades'],
+  profitFactor: ['profit factor'],
+  trades: ['total trades', 'total closed trades'],
+}
+
+function firstFigure(segment: string): string | null {
+  const pattern = /[+\-\u2212\u2013\u2014]?\d[\d.,]*%?/g
+  let fallback: string | null = null
+  for (const match of segment.matchAll(pattern)) {
+    const token = match[0]
+    const index = match.index ?? 0
+    const before = segment.slice(0, index).trimEnd()
+    const after = segment.slice(index + token.length).trimStart()
+    if (after.startsWith('/') || before.endsWith('/')) continue
+    if (parseMetricValue(token) === null) continue
+    if (token.includes('%')) return token
+    if (!fallback) fallback = token
+  }
+  return fallback
+}

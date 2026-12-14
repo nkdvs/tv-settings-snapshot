@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>NK618 side panel preview</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Segoe UI", Arial, sans-serif; }
+    body { margin: 0; padding: 16px; background: #060607; color: #e8e8ec; }
+    h1 { margin: 0 0 4px; font-size: 15px; }
+    p { margin: 0 0 12px; color: #a4a4ad; font-size: 12px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; max-width: 360px; }
+    button { padding: 7px 9px; border: 1px solid #34343a; border-radius: 6px; background: #17171b; color: #f3f3f5; font-size: 11px; cursor: pointer; }
+    button:hover { border-color: #e5a235; }
+    #status { min-height: 16px; margin-bottom: 8px; color: #e5a235; font-size: 11px; }
+    iframe { width: 360px; height: 900px; border: 1px solid #2c2c31; border-radius: 8px; background: #050506; }
+    .wrap { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+    code { color: #e5a235; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div>
+      <h1>NK618 panel preview</h1>
+      <p>Loads the built panel in a 360 px frame. Run <code>npm run build</code> first.</p>
+      <div class="bar">
+        <button data-scenario="import-open">Tab 1 Open</button>
+        <button data-scenario="import-no-dialog">Tab 1 No Dialog</button>
+        <button data-scenario="presets">Tab 2 Presets</button>
+        <button data-scenario="results-fallback">Results Tier-3 Fallback</button>
+        <button data-scenario="diff">Diff View</button>
+        <button data-scenario="settings">Settings</button>
+      </div>
+      <div id="status">Waiting for the panel…</div>
+    </div>
+    <iframe id="panel" src="../extension/sidepanel/sidepanel.html" title="NK618 side panel"></iframe>
+  </div>
+
+  <script>
+    const frame = document.getElementById('panel')
+    const status = document.getElementById('status')
+    const now = Date.now()
+
+    const settings = [
+      { label: 'Slow MA Length', value: 20 },
+      { label: 'Struct Length', value: 30 },
+      { label: 'Source', value: 'close' },
+      { label: 'Plot MAs', value: true },
+    ]
+
+    const presets = [
+      {
+        id: 'p-guard', name: 'Guarded Accumulation · 4H', scriptTitle: 'Investor DCA',
+        tags: ['4H', 'Guarded', 'Gold'], notes: 'Protective SL on · Ledger XIRR 38.2%',
+        pinned: true, createdAt: now - 7200000, updatedAt: now - 7200000, settings,
+        results: { source: 'tester', capturedAt: now - 7200000, metrics: { netProfit: '+142.4%', maxDd: '-11.2%', winRate: '68.4%', profitFactor: '2.14', trades: '46' } },
+      },
+      {
+        id: 'p-harvest', name: 'Harvesting Default · 1D', scriptTitle: 'Investor DCA',
+        tags: ['1D'], notes: '', pinned: false,
+        createdAt: now - 86400000, updatedAt: now - 86400000, settings,
+      },
+      {
+        id: 'p-breakout', name: 'Breakout Study · 1H', scriptTitle: 'Momentum Breakout',
+        tags: ['1H', 'Research'], notes: 'Captured from the report after the range switch.',
+        pinned: false, createdAt: now - 3600000, updatedAt: now - 1800000, settings,
+        results: { source: 'fallback', capturedAt: now - 1800000, metrics: { netProfit: '+18.2%', maxDd: '−6.4%', winRate: '51.0%', profitFactor: '1.32', trades: '112' } },
+      },
+    ]
+
+    const open = { dialogOpen: true, scriptTitle: 'Investor DCA', inputCount: 48, colorCount: 2 }
+    const closed = { dialogOpen: false, scriptTitle: null, inputCount: 0, colorCount: 0 }
+
+    const scenarios = {
+      'import-open': {
+        view: 'import', chartTab: true, status: open, presets,
+        prefs: { theme: 'dark', showDiffSummary: true, compactCards: false },
+        lastImport: {
+          applied: 48, total: 48, missing: [], changed: 7, unchanged: 41,
+          diff: [
+            { label: 'Slow MA Length', occurrence: 0, from: 20, to: 25, changed: true },
+            { label: 'Source', occurrence: 0, from: 'close', to: 'open', changed: true },
+            { label: 'Struct Length', occurrence: 0, from: 30, to: 30, changed: false },
+          ],
+        },
+      },
+      'import-no-dialog': { view: 'import', chartTab: true, status: closed, presets, prefs: { theme: 'dark' } },
+      'presets': { view: 'presets', chartTab: true, status: open, presets, prefs: { theme: 'dark', compactCards: false } },
+      'results-fallback': {
+        view: 'presets', chartTab: true, status: open, presets, prefs: { theme: 'dark' },
+        results: {
+          presetId: 'p-breakout',
+          banner: 'The report could not be read (layout-changed). Paste the figures or type them in.',
+          metrics: { netProfit: '+18.2%', maxDd: '−6.4%' },
+          notes: 'Captured by hand after the layout changed.',
+        },
+      },
+      'diff': {
+        view: 'presets', chartTab: true, status: open, presets, prefs: { theme: 'dark' },
+        diff: {
+          presetId: 'p-guard',
+          rows: [
+            { label: 'Slow MA Length', occurrence: 0, from: 20, to: 25, changed: true },
+            { label: 'Struct Length', occurrence: 0, from: 30, to: 30, changed: false },
+            { label: 'Source', occurrence: 0, from: 'close', to: 'open', changed: true },
+          ],
+        },
+      },
+      'settings': { view: 'settings', chartTab: false, status: closed, presets, prefs: { theme: 'dark', compactCards: false, autoAttachResults: true, showDiffSummary: true, defaultSort: 'pinned-newest' } },
+    }
+
+    function ready() {
+      const win = frame.contentWindow
+      return win && win.__nk618Preview ? win : null
+    }
+
+    function send(name) {
+      current = name
+      const win = ready()
+      if (!win) {
+        status.textContent = 'The preview API is not ready — run npm run build, then reload this page.'
+        return
+      }
+      win.__nk618Preview.render(scenarios[name])
+      status.textContent = `Scenario: ${name} · frame ${frame.clientWidth}px`
+    }
+
+    let current = 'import-open'
+
+    document.querySelectorAll('[data-scenario]').forEach(button => {
+      button.addEventListener('click', () => send(button.dataset.scenario))
+    })
+
+    frame.addEventListener('load', () => {
+      const win = ready()
+      status.textContent = win ? 'Panel ready. Pick a scenario.' : 'Panel loaded without the preview API — run npm run build.'
+      if (win) send(current)
+    })
+    send('import-open')
+  </script>
+</body>
+</html>

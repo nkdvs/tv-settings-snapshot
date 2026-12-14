@@ -1,0 +1,165 @@
+// Behavioural test for the preset engine: schema, CRUD, occurrence-aware diffs, filtering, the pack
+// format and quick-paste extraction. Two mutation probes prove the assertions can fail.
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const sourcePath = path.join(root, 'src/snapshot/presets.ts')
+const source = (await readFile(sourcePath, 'utf8')).replaceAll('\r\n', '\n')
+const workspaces = []
+
+async function bundleSource(contents, label) {
+  const dir = await mkdtemp(path.join(tmpdir(), `nk618-${label}-`))
+  workspaces.push(dir)
+  const result = await build({
+    stdin: { contents, resolveDir: path.join(root, 'src/snapshot'), sourcefile: 'presets.ts', loader: 'ts' },
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    write: false,
+    logLevel: 'warning',
+  })
+  const outfile = path.join(dir, 'presets.mjs')
+  await writeFile(outfile, result.outputFiles[0].text)
+  return import(pathToFileURL(outfile).href)
+}
+
+const lib = await bundleSource(source, 'presets')
+
+const base = [
+  { label: 'Slow MA Length', value: 20 },
+  { label: 'Length', value: 10 },
+  { label: 'Length', value: 20 },
+  { label: 'Source', value: 'close' },
+  { label: 'Use EMA', value: true },
+]
+
+// Schema and preferences.
+assert.deepEqual(lib.sanitizePrefs(undefined).theme, 'dark')
+assert.equal(lib.sanitizePrefs({ theme: 'light', compactCards: true, defaultSort: 'name' }).theme, 'light')
+assert.equal(lib.sanitizePrefs({ theme: 'neon', defaultSort: 'bogus' }).theme, 'dark')
+assert.equal(lib.DEFAULT_PREFS.autoAttachResults, false)
+assert.equal(lib.PRESETS_KEY, 'nk618:presets')
+assert.equal(lib.PREFS_KEY, 'nk618:prefs')
+
+// Create and mutate.
+const alpha = lib.createPreset({ name: ' Alpha ', scriptTitle: 'Investor DCA', settings: base, tags: ['4H', ' 4H ', 'Gold'], notes: '  note  ' }, 1000, 'p-alpha')
+assert.equal(alpha.id, 'p-alpha')
+assert.equal(alpha.name, 'Alpha')
+assert.deepEqual(alpha.tags, ['4H', 'Gold'])
+assert.equal(alpha.notes, 'note')
+assert.equal(alpha.pinned, false)
+assert.equal(alpha.createdAt, 1000)
+assert.equal(alpha.settings.length, base.length)
+assert.throws(() => lib.createPreset({ name: '  ', scriptTitle: 'x', settings: [] }), /needs a name/)
+
+let list = lib.addPreset([], alpha)
+assert.equal(list.length, 1)
+list = lib.renamePreset(list, 'p-alpha', 'Alpha 2', 2000)
+assert.equal(list[0].name, 'Alpha 2')
+assert.equal(list[0].createdAt, 1000)
+assert.equal(list[0].updatedAt, 2000)
+list = lib.setPinned(list, 'p-alpha', true, 3000)
+assert.equal(list[0].pinned, true)
+list = lib.updatePreset(list, 'p-alpha', { notes: 'changed' }, 4000)
+assert.equal(list[0].notes, 'changed')
+assert.equal(list[0].updatedAt, 4000)
+assert.equal(lib.deletePreset(list, 'p-alpha').length, 0)
+
+// Occurrence-aware diff.
+const target = [
+  { label: 'Slow MA Length', value: 25 },
+  { label: 'Length', value: 10 },
+  { label: 'Length', value: 20 },
+  { label: 'Source', value: 'open' },
+  { label: 'Use EMA', value: true },
+]
+const rows = lib.diffSettings(base, target)
+const byLabel = label => rows.filter(row => row.label === label)
+assert.equal(byLabel('Slow MA Length')[0].changed, true)
+assert.equal(byLabel('Source')[0].changed, true)
+assert.equal(byLabel('Use EMA')[0].changed, false)
+assert.deepEqual(byLabel('Length').map(row => row.changed), [false, false], 'repeats compare by occurrence')
+const swapped = lib.diffSettings(
+  [{ label: 'Length', value: 10 }, { label: 'Length', value: 20 }],
+  [{ label: 'Length', value: 20 }, { label: 'Length', value: 10 }],
+)
+assert.deepEqual(swapped.map(row => row.changed), [true, true], 'a reordered pair is two changed occurrences')
+assert.equal(lib.diffSettings(base, base).filter(row => row.changed).length, 0)
+assert.equal(lib.changedRows(rows).length, 2)
+const missing = lib.diffSettings([{ label: 'A', value: 1 }], [])
+assert.equal(missing[0].changed, false, 'a row the target does not propose is left as it is')
+
+// Filtering and all five sort orders.
+const older = lib.createPreset({ name: 'Gamma', scriptTitle: 'Investor DCA', settings: base }, 100, 'p-g')
+const newer = lib.createPreset({ name: 'Beta', scriptTitle: 'Momentum', settings: base }, 500, 'p-b')
+const pinned = lib.createPreset({ name: 'Alpha', scriptTitle: 'Investor DCA', settings: base, tags: ['gold'] }, 300, 'p-a')
+pinned.pinned = true
+const library = [older, newer, pinned]
+assert.deepEqual(lib.filterAndSortPresets(library, { sort: 'pinned-newest' }).map(p => p.name), ['Alpha', 'Beta', 'Gamma'])
+assert.deepEqual(lib.filterAndSortPresets(library, { sort: 'newest' }).map(p => p.name), ['Beta', 'Alpha', 'Gamma'])
+assert.deepEqual(lib.filterAndSortPresets(library, { sort: 'oldest' }).map(p => p.name), ['Gamma', 'Alpha', 'Beta'])
+assert.deepEqual(lib.filterAndSortPresets(library, { sort: 'name' }).map(p => p.name), ['Alpha', 'Beta', 'Gamma'])
+assert.deepEqual(lib.filterAndSortPresets(library, { sort: 'script' }).map(p => p.name), ['Alpha', 'Gamma', 'Beta'])
+assert.equal(lib.filterAndSortPresets(library, { script: 'Investor DCA' }).length, 2)
+assert.equal(lib.filterAndSortPresets(library, { script: lib.ALL_SCRIPTS }).length, 3)
+assert.deepEqual(lib.filterAndSortPresets(library, { query: 'gol' }).map(p => p.name), ['Alpha'])
+assert.deepEqual(lib.scriptNames(library), ['Investor DCA', 'Momentum'])
+
+// Pack round trip, collision handling and validation.
+const pack = lib.exportPackJson(library, 1000)
+const decoded = JSON.parse(pack)
+assert.equal(decoded.schema, 1)
+assert.equal(decoded.presets.length, 3)
+const fresh = lib.importPackJson(pack, [])
+assert.deepEqual(fresh.presets.map(p => p.id), library.map(p => p.id))
+assert.deepEqual(fresh.presets[0].settings, library[0].settings)
+let counter = 0
+const merged = lib.importPackJson(pack, [pinned], () => `fresh-${++counter}`)
+assert.equal(merged.presets.length, 4)
+assert.equal(merged.collisions, 1)
+assert.equal(merged.presets.filter(p => p.name === 'Alpha').length, 2)
+assert.equal(merged.presets[0].id, 'p-a', 'the existing preset is not replaced')
+assert.ok(merged.presets.some(p => p.id === 'fresh-1'))
+assert.throws(() => lib.importPackJson('not json', []), /valid JSON/)
+assert.throws(() => lib.importPackJson(JSON.stringify({ schema: 2, presets: [] }), []), /schema 2/)
+assert.throws(() => lib.importPackJson(JSON.stringify({ presets: [{ name: 'x' }] }), []), /settings list/)
+assert.throws(() => lib.importPackJson(JSON.stringify({ presets: [{ name: 'x', settings: [{ label: 'A', value: {} }] }] }), []), /no value/)
+assert.equal(lib.importPackJson(JSON.stringify([library[0]]), []).added, 1, 'a bare array is accepted')
+
+// Quick paste extraction.
+const pasted = [
+  'Net Profit  +142.4%',
+  'Max Drawdown  \u221211.2%',
+  'Percent Profitable  68.4%',
+  'Profit Factor  2.14',
+  'Total Trades  46',
+].join('\n')
+const pastedMetrics = lib.parseQuickPasteResults(pasted)
+assert.deepEqual(Object.keys(pastedMetrics).sort(), ['maxDd', 'netProfit', 'profitFactor', 'trades', 'winRate'])
+assert.equal(pastedMetrics.netProfit, '+142.4%')
+assert.equal(pastedMetrics.maxDd, '\u221211.2%')
+assert.equal(pastedMetrics.trades, '46')
+assert.equal(lib.parseQuickPasteResults('Percent Profitable 46/95').winRate, undefined, 'a ratio is not a win rate')
+assert.equal(lib.parseQuickPasteResults('Profitable trades 46/95 37.37%').winRate, '37.37%', 'a percentage beside a ratio wins')
+assert.equal(lib.parseQuickPasteResults('Net Profit —').netProfit, undefined, 'a placeholder is not a figure')
+
+// Mutation probe 1: make every diff row unchanged. The real assertion above must catch it.
+const diffMutation = source.replace('changed: toValue !== null && !sameValue(fromValue, toValue)', 'changed: false')
+assert.notEqual(diffMutation, source, 'probe 1 could not find the diff expression')
+const mutatedDiff = await bundleSource(diffMutation, 'mutated-diff')
+const mutatedRows = mutatedDiff.diffSettings(base, target)
+assert.equal(mutatedRows.filter(row => row.changed).length, 0, 'probe 1 was not caught by the diff assertion')
+
+// Mutation probe 2: drop every quick-paste result. The real assertion above must catch it.
+const pasteMutation = source.replace('  return metrics\n}\n\nconst ALIASES', '  return {}\n}\n\nconst ALIASES')
+assert.notEqual(pasteMutation, source, 'probe 2 could not find the quick-paste return')
+const mutatedPaste = await bundleSource(pasteMutation, 'mutated-paste')
+assert.deepEqual(mutatedPaste.parseQuickPasteResults(pasted), {}, 'probe 2 was not caught by the extraction assertion')
+
+console.log('Presets: schema, CRUD, occurrence diff, five sorts, pack merge, quick paste and two mutation probes hold')
+for (const dir of workspaces) await rm(dir, { recursive: true, force: true })
