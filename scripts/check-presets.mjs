@@ -69,10 +69,14 @@ assert.deepEqual(lib.appendTags([], '4H'), { tags: ['4H'], added: 1, full: false
 const appended = lib.appendTags(['4H'], ' 4h , Gold ,')
 assert.deepEqual(appended.tags, ['4H', 'Gold'], 'a duplicate label is ignored regardless of case')
 assert.equal(appended.added, 1)
-const fullTags = lib.appendTags(Array.from({ length: 12 }, (_, index) => `t${index}`), 'overflow')
-assert.equal(fullTags.tags.length, 12, 'the tag limit holds')
+assert.equal(lib.MAX_TAGS, 3, 'a preset takes three tags at most')
+const fullTags = lib.appendTags(['a', 'b', 'c'], 'fourth')
+assert.deepEqual(fullTags.tags, ['a', 'b', 'c'], 'a fourth label is refused')
 assert.equal(fullTags.added, 0)
 assert.equal(fullTags.full, true, 'a dropped label is reported rather than silently lost')
+assert.deepEqual(lib.createPreset({ name: 'Capped', scriptTitle: 'x', settings: [], tags: ['a', 'b', 'c', 'd'] }).tags, ['a', 'b', 'c'], 'saving caps the tags too')
+const legacyTags = lib.sanitizePresetStore({ presets: [{ id: 'p-many', name: 'Many', settings: [{ label: 'A', value: 1 }], tags: ['a', 'b', 'c', 'd', 'e'] }] })
+assert.equal(legacyTags.presets[0].tags.length, 5, 'a preset saved before the cap stays readable')
 
 let list = lib.addPreset([], alpha)
 assert.equal(list.length, 1)
@@ -181,6 +185,15 @@ assert.equal(lib.formatCompactMetric('2.794'), '2.794')
 assert.equal(lib.formatCompactMetric('+841.53'), '841.53', 'a leading plus is not shown')
 assert.equal(lib.formatCompactMetric(''), '—')
 assert.equal(lib.formatCompactMetric('1,240.50 USD'), '1.2K', 'thousands separators are read, not trusted as text')
+
+// The header capsule compacts percentages but keeps the sign and the percent sign.
+assert.equal(lib.formatCompactPercent('+26,079.50%'), '+26.1K%')
+assert.equal(lib.formatCompactPercent('+23,032.22%'), '+23.0K%')
+assert.equal(lib.formatCompactPercent('+52.71%'), '+52.71%', 'a percentage under a thousand stays exact')
+assert.equal(lib.formatCompactPercent('-1245.4%'), '-1.2K%')
+assert.equal(lib.formatCompactPercent('52.71%', true), '\u221252.71%', 'a drawdown reads as a loss')
+assert.equal(lib.formatCompactPercent('\u22126.4%', true), '\u22126.4%', 'a signed drawdown keeps its minus')
+assert.equal(lib.formatCompactPercent(''), '—')
 
 // The drawdown keeps its percentage for the pill and its amount for the widened well column.
 const drawdown = lib.createPreset({

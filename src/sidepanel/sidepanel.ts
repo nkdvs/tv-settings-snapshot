@@ -3,6 +3,7 @@ import { log, setLogPrefix } from '../content/log'
 import {
   ALL_SCRIPTS,
   DEFAULT_PREFS,
+  MAX_TAGS,
   PRESETS_KEY,
   PREFS_KEY,
   addPreset,
@@ -13,6 +14,7 @@ import {
   exportPackJson,
   filterAndSortPresets,
   formatCompactMetric,
+  formatCompactPercent,
   importPackJson,
   parseQuickPasteResults,
   renamePreset,
@@ -125,7 +127,7 @@ interface WellCell {
 /** The expanded well. The header keeps the two percentages, so they are never repeated here. */
 const WELL_CELLS: readonly WellCell[] = [
   { key: 'netProfit', label: 'Net Profit', tone: 'sign' },
-  { key: 'maxDdAmount', label: 'Max Drawdown', fallback: 'maxDd', tone: 'coral', magnitude: true },
+  { key: 'maxDdAmount', label: 'Max DD', fallback: 'maxDd', tone: 'coral', magnitude: true },
   { key: 'winRate', label: 'Win Rate', tone: 'plain' },
   { key: 'profitFactor', label: 'Profit Factor', tone: 'plain' },
   { key: 'trades', label: 'Trades', tone: 'plain' },
@@ -206,19 +208,25 @@ function errorText(err: unknown): string {
 
 /* ---------------------------------------------------------------- tags */
 
+const TAG_PLACEHOLDER = '4H, Guarded, Gold'
+
 function renderTagInput(): void {
   el.tagChips.querySelectorAll('.chip').forEach(chip => chip.remove())
   el.tagChips.insertAdjacentHTML(
     'afterbegin',
     tagDraft.map((tag, index) => `<span class="chip ${tagColorClass(index)}">${esc(tag)}<button class="chip-x" type="button" data-tag-index="${index}" title="Remove ${esc(tag)}" aria-label="Remove ${esc(tag)}">×</button></span>`).join(''),
   )
+  const full = tagDraft.length >= MAX_TAGS
+  el.tagChips.classList.toggle('is-full', full)
+  el.tagInput.disabled = full
+  el.tagInput.placeholder = full ? `Max ${MAX_TAGS} tags` : TAG_PLACEHOLDER
 }
 
 /** Adds one or more comma-separated labels, ignoring blank and case-insensitive duplicates. */
 function addTags(raw: string): number {
   const result = appendTags(tagDraft, raw)
   tagDraft = result.tags
-  if (result.full) showToast('That preset already holds the maximum number of tags.', 'warn')
+  if (result.full) showToast(`A preset holds up to ${MAX_TAGS} tags.`, 'warn')
   return result.added
 }
 
@@ -359,8 +367,8 @@ function briefMetrics(results: PresetResults): string {
   const netPct = results.metrics.netProfitPct
   const maxDd = results.metrics.maxDd
   const parts: string[] = []
-  if (netPct) parts.push(`<span class="brief-net">${esc(netPct)}</span>`)
-  if (maxDd) parts.push(`<span class="brief-dd">${esc(maxDd)}</span>`)
+  if (netPct) parts.push(`<span class="brief-net">${esc(formatCompactPercent(netPct))}</span>`)
+  if (maxDd) parts.push(`<span class="brief-dd">${esc(formatCompactPercent(maxDd, true))}</span>`)
   return parts.join('<span class="brief-sep" aria-hidden="true">|</span>')
 }
 
@@ -447,7 +455,7 @@ function presetCard(preset: Preset): string {
       <button class="star${preset.pinned ? ' is-pinned' : ''}" type="button" data-act="pin" title="${preset.pinned ? 'Unpin' : 'Pin'}" aria-label="${preset.pinned ? 'Unpin' : 'Pin'}">${preset.pinned ? '★' : '☆'}</button>
       <button class="preset-title" type="button" data-act="toggle" aria-expanded="${open}" title="${esc(preset.name)}"><span class="preset-name">${esc(preset.name)}</span></button>
       ${brief ? `<span class="preset-brief" title="${esc(briefTip)}">${brief}</span>` : ''}
-      <button class="chev" type="button" data-act="toggle" aria-expanded="${open}" title="${open ? 'Collapse' : 'Expand'} preset details" aria-label="${open ? 'Collapse' : 'Expand'} preset details">${open ? '⌄' : '›'}</button>
+      <button class="chev" type="button" data-act="toggle" aria-expanded="${open}" title="${open ? 'Collapse' : 'Expand'} preset details" aria-label="${open ? 'Collapse' : 'Expand'} preset details"><svg class="chev-icon" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" focusable="false"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
       <button class="menu-btn" type="button" data-act="menu" title="More" aria-label="More actions">⋮</button>
     </div>
     <div class="preset-menu" hidden>
@@ -457,8 +465,10 @@ function presetCard(preset: Preset): string {
       <button class="menu-item danger" type="button" data-act="delete">Delete</button>
     </div>
     <div class="preset-strip">
-      <span class="pill script-pill">${esc(preset.scriptTitle)}</span>
-      ${tags}
+      <div class="strip-tags">
+        <span class="pill script-pill">${esc(preset.scriptTitle)}</span>
+        ${tags}
+      </div>
       <span class="strip-actions">
         <button class="btn btn-gold btn-xs" type="button" data-act="apply">Apply</button>
         <button class="btn btn-secondary btn-xs btn-prompt${diffOpen ? ' is-active' : ''}" type="button" data-act="diff">Diff</button>
@@ -594,6 +604,9 @@ function findPreset(id: string | undefined): Preset | undefined {
 function closeMenus(): void {
   el.presetList.querySelectorAll<HTMLElement>('.preset-menu').forEach(menu => {
     menu.hidden = true
+  })
+  el.presetList.querySelectorAll<HTMLElement>('.preset.has-open-menu').forEach(card => {
+    card.classList.remove('has-open-menu')
   })
 }
 
@@ -913,13 +926,13 @@ function wire(): void {
   el.tagChips.addEventListener('click', event => {
     const chip = (event.target as HTMLElement).closest<HTMLElement>('[data-tag-index]')
     if (!chip) {
-      el.tagInput.focus()
+      if (!el.tagInput.disabled) el.tagInput.focus()
       return
     }
     const index = Number(chip.dataset.tagIndex)
     if (Number.isInteger(index)) tagDraft.splice(index, 1)
     renderTagInput()
-    el.tagInput.focus()
+    if (!el.tagInput.disabled) el.tagInput.focus()
   })
   el.tagInput.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ',') {
@@ -995,7 +1008,10 @@ function wire(): void {
     closeMenus()
     if (act === 'menu') {
       const menu = card.querySelector<HTMLElement>('.preset-menu')
-      if (menu) menu.hidden = !menu.hidden
+      if (menu) {
+        menu.hidden = !menu.hidden
+        card.classList.toggle('has-open-menu', !menu.hidden)
+      }
     } else if (act === 'toggle') {
       if (expandedPresets.has(preset.id)) expandedPresets.delete(preset.id)
       else expandedPresets.add(preset.id)

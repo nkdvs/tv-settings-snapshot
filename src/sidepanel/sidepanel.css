@@ -143,6 +143,11 @@ img {
   border-radius: 0;
 }
 
+/* The JPEG mark has a pure black field: lighten drops it onto the header bar in dark mode. */
+:root:not([data-theme="light"]) .brand-logo {
+  mix-blend-mode: lighten;
+}
+
 .brand-text {
   min-width: 0;
 }
@@ -529,6 +534,19 @@ img {
   box-shadow: 0 0 0 1px rgba(229, 162, 53, 0.32);
 }
 
+.tag-input.is-full {
+  cursor: default;
+}
+
+.tag-input.is-full input::placeholder {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.field .tag-input input:disabled {
+  cursor: default;
+}
+
 .field .tag-input input {
   flex: 1 1 90px;
   width: auto;
@@ -743,9 +761,14 @@ img {
   position: relative;
   background: var(--preset-body);
   border: 1px solid var(--card-line);
-  border-radius: var(--radius);
-  overflow: hidden;
+  border-radius: 10px;
   min-width: 0;
+}
+
+/* The open menu must escape its row, so the row itself never clips positioned children. */
+.preset.has-open-menu {
+  position: relative;
+  z-index: 30;
 }
 
 .preset.is-pinned {
@@ -759,6 +782,7 @@ img {
   padding: 9px 11px;
   background: var(--preset-header);
   border-bottom: 1px solid var(--preset-line);
+  border-radius: 10px 10px 0 0;
   min-width: 0;
 }
 
@@ -781,13 +805,27 @@ img {
 }
 
 .chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 28px;
   height: 28px;
+  padding: 0;
   border: 1px solid var(--preset-line);
   border-radius: 7px;
   background: var(--btn-sec-bg);
   color: var(--subtitle);
-  font-size: 13px;
+  line-height: 0;
+}
+
+.chev-icon {
+  display: block;
+  transform: rotate(0deg);
+  transition: transform 140ms ease;
+}
+
+.chev[aria-expanded="true"] .chev-icon {
+  transform: rotate(90deg);
 }
 
 .chev:hover {
@@ -870,18 +908,27 @@ img {
 
 .preset-strip {
   display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 11px;
+  min-width: 0;
+}
+
+.strip-tags {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 8px 11px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .strip-actions {
   display: flex;
-  flex: none;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  align-self: flex-start;
   gap: 6px;
-  margin-left: auto;
 }
 
 .preset-drawer {
@@ -918,9 +965,9 @@ img {
 
 .preset-menu {
   position: absolute;
-  top: 36px;
+  top: 42px;
   right: 8px;
-  z-index: 5;
+  z-index: 40;
   min-width: 132px;
   padding: 4px;
   background: var(--card-header);
@@ -981,8 +1028,9 @@ img {
   color: var(--muted);
   font-size: 10px;
   line-height: 1.25;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .metric-v {
@@ -1109,6 +1157,10 @@ img {
   background: var(--card-bg);
   border-top: 1px solid var(--preset-line);
   min-width: 0;
+}
+
+.preset-prompt:last-child {
+  border-radius: 0 0 10px 10px;
 }
 
 .prompt-head {
@@ -1333,6 +1385,21 @@ img {
 }
 
 /* The well folds into two rows before any column can clip. */
+@media (max-width: 420px) {
+  .metric-k {
+    font-size: 9px;
+    letter-spacing: -0.1px;
+  }
+
+  .metric {
+    padding: 0 7px;
+  }
+
+  .metrics {
+    padding: 10px;
+  }
+}
+
 @media (max-width: 340px) {
   .metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1341,7 +1408,7 @@ img {
   }
 
   .metrics .metric {
-    padding: 0 10px;
+    padding: 0 8px;
     border-right: 1px solid var(--well-line);
   }
 

@@ -49,7 +49,8 @@ export const DEFAULT_PREFS: Prefs = {
   defaultSort: 'pinned-newest',
 }
 
-const TAGS_LIMIT = 12
+/** A preset takes at most this many tags, in the chip input and in its own data. */
+export const MAX_TAGS = 3
 const NAME_LIMIT = 80
 export const TAG_COLORS = 6
 
@@ -64,7 +65,7 @@ export function tagColorClass(index: number): string {
 export interface TagAddResult {
   tags: string[]
   added: number
-  /** True when a label was dropped because the list already held TAGS_LIMIT entries. */
+  /** True when a label was dropped because the list already held MAX_TAGS entries. */
   full: boolean
 }
 
@@ -77,7 +78,7 @@ export function appendTags(list: readonly string[], raw: string): TagAddResult {
     const text = piece.trim()
     if (!text) continue
     if (tags.some(tag => tag.toLowerCase() === text.toLowerCase())) continue
-    if (tags.length >= TAGS_LIMIT) {
+    if (tags.length >= MAX_TAGS) {
       full = true
       continue
     }
@@ -122,7 +123,7 @@ export function createPreset(input: NewPresetInput, now = Date.now(), id = newPr
     id,
     name,
     scriptTitle: input.scriptTitle.trim() || 'Unknown script',
-    tags: cleanTags(input.tags ?? []),
+    tags: cleanTags(input.tags ?? [], MAX_TAGS),
     notes: (input.notes ?? '').trim(),
     pinned: false,
     createdAt: now,
@@ -137,8 +138,20 @@ function cleanSetting(setting: Setting): Setting {
 }
 
 /** Tags arrive from chips or packs; both are normalised the same way a typed label is. */
-function cleanTags(tags: string[]): string[] {
-  return appendTags([], tags.join(',')).tags
+function cleanTags(tags: string[], limit = Number.POSITIVE_INFINITY): string[] {
+  const seen = new Set<string>()
+  const clean: string[] = []
+  for (const tag of tags) {
+    for (const piece of String(tag).split(',')) {
+      const text = piece.trim()
+      if (!text || clean.length >= limit) continue
+      const key = text.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      clean.push(text)
+    }
+  }
+  return clean
 }
 
 /**
@@ -156,6 +169,25 @@ export function formatCompactMetric(raw: string): string {
   // Round the thousands rather than the ratio: 12450 is 12.5K, not 12.4K.
   const thousands = Math.round(magnitude / 100) / 10
   return `${value < 0 ? '-' : ''}${thousands.toFixed(1)}K`
+}
+
+/**
+ * A percentage for the header capsule: thousands compacted, the sign and the percent sign kept.
+ * `forceNegative` is for a drawdown, which reads as a loss even when the report printed it unsigned.
+ */
+export function formatCompactPercent(raw: string, forceNegative = false): string {
+  const text = String(raw).trim()
+  if (!text) return '—'
+  const rawSign = /^[-−]/.test(text) ? text[0] : /^\+/.test(text) ? '+' : ''
+  const body = text.replace(/^[+\-−]/, '').trim()
+  const sign = forceNegative ? '−' : rawSign === '-' || rawSign === '−' ? rawSign : '+'
+  const value = parseMetricValue(text)
+  if (value === null) return `${sign}${body}`
+  const magnitude = Math.abs(value)
+  if (magnitude <= 999) return `${sign}${body}`
+  const thousands = Math.round(magnitude / 100) / 10
+  const percent = text.includes('%') ? '%' : ''
+  return `${sign}${thousands.toFixed(1)}K${percent}`
 }
 
 function cleanResults(results: PresetResults): PresetResults {
@@ -346,6 +378,7 @@ function readPreset(value: unknown): Preset {
     id: typeof source.id === 'string' ? source.id : '',
     name: source.name.trim().slice(0, NAME_LIMIT),
     scriptTitle: typeof source.scriptTitle === 'string' && source.scriptTitle.trim() ? source.scriptTitle.trim() : 'Unknown script',
+    // A preset saved before the cap stays readable; the chip input never adds a fourth label.
     tags: Array.isArray(source.tags) ? cleanTags(source.tags.filter(tag => typeof tag === 'string') as string[]) : [],
     notes: typeof source.notes === 'string' ? source.notes : '',
     pinned: source.pinned === true,
