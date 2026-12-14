@@ -57,6 +57,7 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 const el = {
   shell: byId<HTMLDivElement>('shell'),
   brandLogo: byId<HTMLImageElement>('brand-logo'),
+  contact: byId<HTMLButtonElement>('btn-contact'),
   gear: byId<HTMLButtonElement>('gear'),
   tabImport: byId<HTMLButtonElement>('tab-import'),
   tabPresets: byId<HTMLButtonElement>('tab-presets'),
@@ -900,10 +901,21 @@ function readSettingsControls(): void {
 
 /* ---------------------------------------------------------------- events */
 
+/** The contact button hands the request to the mail client without navigating the panel. */
+function openContact(): void {
+  const link = document.createElement('a')
+  link.href = 'mailto:support@nk618.com?subject=NK618%20Feedback'
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.click()
+  link.remove()
+}
+
 function wire(): void {
   el.brandLogo.addEventListener('error', () => {
     el.brandLogo.hidden = true
   })
+  el.contact.addEventListener('click', openContact)
   el.gear.addEventListener('click', () => {
     if (view === 'settings') setView(lastTab)
     else {

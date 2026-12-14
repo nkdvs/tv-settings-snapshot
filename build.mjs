@@ -46,9 +46,14 @@ async function renderBrand(logoFile) {
 
 async function copyStatic() {
   await mkdir(path.join(outDir, 'sidepanel'), { recursive: true })
+  await mkdir(path.join(outDir, 'brand'), { recursive: true })
   await cp(path.join(root, 'src/manifest.json'), path.join(outDir, 'manifest.json'))
   await cp(path.join(root, 'src/sidepanel/sidepanel.html'), path.join(outDir, 'sidepanel/sidepanel.html'))
   await cp(path.join(root, 'src/sidepanel/sidepanel.css'), path.join(outDir, 'sidepanel/sidepanel.css'))
+  const headerArt = path.join(brandDir, 'header-bg-glow.png')
+  if (!existsSync(headerArt)) throw new Error(`No header art in ${brandDir}. Expected header-bg-glow.png.`)
+  await cp(headerArt, path.join(outDir, 'brand/header-bg-glow.png'))
+  console.log(`Header art: public/brand/header-bg-glow.png -> extension/brand/header-bg-glow.png`)
 }
 
 const buildOptions = {

@@ -20,7 +20,9 @@ The toolbar icon opens the side panel.
 `public/brand/NK-Logo-Web.png` (or `.jpg`/`.webp`) is the single brand source. `npm run build`
 renders `extension/brand/nk-logo.png` at 256 px for the 55 px header lockup (crisp at 2x) and
 regenerates all four toolbar icons — `icon16.png`, `icon32.png`, `icon48.png`, `icon128.png` — from
-the same file. The build log names the source it used; there is no placeholder fallback.
+the same file. The header's gold glow art lives in `public/brand/header-bg-glow.png` and is copied to
+`extension/brand/header-bg-glow.png` by the same build. The build log names every asset it wrote;
+there is no placeholder fallback.
 
 ## Use
 
@@ -35,6 +37,7 @@ the same file. The build log names the source it used; there is no placeholder f
   are stored as an amount and a percentage separately; a preset saved before that split is migrated
   on load.
 - **Settings** (gear) — theme, compact cards, capture defaults, storage backup and the edition card.
+- **Contact** (envelope) — opens a mail draft to `support@nk618.com` with a feedback subject.
 
 Every action is active by default and reads the chart on click. With no settings window open the
 panel warns in place instead of disabling anything; nothing is polled and nothing is submitted
