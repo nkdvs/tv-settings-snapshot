@@ -84,24 +84,32 @@
       </section>
 
       <section id="view-presets" class="view" hidden>
-        <div class="presets-toolbar">
-          <label class="field field-inline"><span>Script</span>
-            <select id="script-filter"></select>
-          </label>
-          <div class="search-row">
-            <input id="preset-search" type="search" placeholder="Search name, tags, notes..." />
-            <select id="sort-order" aria-label="Sort presets">
-              <option value="pinned-newest">Pinned &amp; Newest</option>
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="name">Name A–Z</option>
-              <option value="script">Script A–Z</option>
-            </select>
+        <article class="card filter-card">
+          <button id="filter-toggle" class="filter-head" type="button" aria-expanded="false" aria-controls="filter-body" title="Filter &amp; Sort presets">
+            <svg class="filter-icon" viewBox="0 0 18 18" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 4.2h12.8"></path><path d="M5 9h8"></path><path d="M7.4 13.8h3.2"></path></svg>
+            <span class="filter-title">Filter &amp; Sort</span>
+            <span id="filter-state" class="filter-state" hidden></span>
+            <svg class="chev-icon filter-chev" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true" focusable="false"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          </button>
+          <div id="filter-body" class="filter-body" hidden>
+            <label class="field">Script
+              <select id="script-filter"></select>
+            </label>
+            <div class="search-row">
+              <input id="preset-search" type="search" placeholder="Search name, tags, notes..." />
+              <select id="sort-order" aria-label="Sort presets">
+                <option value="pinned-newest">Pinned &amp; Newest</option>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="name">Name A–Z</option>
+                <option value="script">Script A–Z</option>
+              </select>
+            </div>
           </div>
-          <div class="action-bar">
-            <span id="preset-count-label" class="muted">0 presets stored locally</span>
-            <button id="save-current" class="btn btn-gold btn-small" type="button">+ Save current</button>
-          </div>
+        </article>
+        <div class="action-bar presets-actions">
+          <span id="preset-count-label" class="muted">0 presets stored locally</span>
+          <button id="save-current" class="btn btn-gold btn-small" type="button">+ Save current</button>
         </div>
         <div id="preset-list" class="preset-list"></div>
         <p id="empty-presets" class="empty" hidden>No presets yet. Save the open settings window to start a library.</p>

@@ -37,3 +37,27 @@ export function parseRatio(text: string): { left: string; right: string } | null
   const match = /^(\d[\d.,]*)\/(\d[\d.,]*)$/.exec(compact)
   return match ? { left: match[1], right: match[2] } : null
 }
+
+/** What a report figure is, as the report shapes it. */
+export type FigureKind = 'ratio' | 'percent' | 'count' | 'decimal' | 'other'
+
+export function figureKind(text: string): FigureKind {
+  const clean = String(text).trim()
+  if (parseRatio(clean)) return 'ratio'
+  if (parseMetricValue(clean) === null) return 'other'
+  if (clean.includes('%')) return 'percent'
+  return /[.,]/.test(clean) ? 'decimal' : 'count'
+}
+
+/** A unit beside a figure — a currency code, a symbol, a multiplier. Never part of a label. */
+const UNIT_TOKEN = /^(?:[A-Z]{2,5}|[%$€£¥₹]|[×x]|[KMB]|bn|tn|pts?)$/
+
+/** A word of a label: not a unit and not a figure. */
+export function isLabelWord(token: string): boolean {
+  return Boolean(token) && !UNIT_TOKEN.test(token) && !/\d/.test(token)
+}
+
+/** The words of a label, lowercased, with units and figures dropped. */
+export function labelWords(label: string): string {
+  return String(label).split(/\s+/).filter(isLabelWord).join(' ').toLowerCase()
+}

@@ -42,7 +42,23 @@ try {
     assert.equal(parseRatio(text), null, `"${text}" is not a ratio on its own`)
   }
 
-  console.log(`Metric value: ${accepted.length} formats accepted, ${refused.length} non-figures refused, ratios split into both counts`)
+  // The cell rules decide a card from its label and its figures, so they are checked without a DOM.
+  const rulesOut = path.join(workspace, 'rules.mjs')
+  await build({ entryPoints: [path.join(root, 'src/content/tester-rules.ts')], bundle: true, format: 'esm', platform: 'node', outfile: rulesOut, logLevel: 'warning' })
+  const rules = await import(pathToFileURL(rulesOut).href)
+
+  assert.deepEqual(rules.metricsForCell('Total P&L', ['+841.53 USD', '+84.15%']), { netProfit: '+841.53 USD', netProfitPct: '+84.15%' })
+  assert.deepEqual(rules.metricsForCell('Max equity drawdown', ['\u22121,240.50 USD', '\u221211.2%']), { maxDd: '\u221211.2%', maxDdAmount: '\u22121,240.50 USD' })
+  assert.deepEqual(rules.metricsForCell('Profit factor', ['2.14']), { profitFactor: '2.14' })
+  assert.deepEqual(rules.metricsForCell('Total trades', ['9/17']), { trades: '17' }, 'a trades card prints the total on the right of the slash')
+  assert.deepEqual(rules.metricsForCell('Profitable trades', ['52.94%']), { winRate: '52.94%' }, 'the live win-rate card is labelled Profitable trades')
+  assert.deepEqual(rules.metricsForCell('Percent profitable', ['68.4%']), { winRate: '68.4%' })
+  assert.deepEqual(rules.metricsForCell('Profitable trades', ['46/95 37.37%']), {}, 'a segment that is not one figure is not a cell figure')
+  assert.deepEqual(rules.metricsForCell('Total P&L', ['+142.4%']), { netProfitPct: '+142.4%' }, 'a percentage-only P&L still fills its own field')
+  assert.equal(rules.isTradesLabel('Total closed trades'), true)
+  assert.equal(rules.isTradesLabel('Win rate'), false)
+
+  console.log(`Metric value: ${accepted.length} formats accepted, ${refused.length} non-figures refused, ratios split, cell rules map eight card shapes`)
 } finally {
   await rm(workspace, { recursive: true, force: true })
 }

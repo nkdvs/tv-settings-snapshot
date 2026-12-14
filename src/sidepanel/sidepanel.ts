@@ -89,6 +89,9 @@ const el = {
   saveCurrent: byId<HTMLButtonElement>('save-current'),
   presetList: byId('preset-list'),
   emptyPresets: byId('empty-presets'),
+  filterToggle: byId<HTMLButtonElement>('filter-toggle'),
+  filterBody: byId<HTMLDivElement>('filter-body'),
+  filterState: byId('filter-state'),
   themeSelect: byId<HTMLSelectElement>('theme-select'),
   compactCards: byId<HTMLInputElement>('compact-cards'),
   autoAttach: byId<HTMLInputElement>('auto-attach'),
@@ -159,6 +162,7 @@ let toastTimer: number | undefined
 let clearTimer: number | undefined
 let clearArmed = false
 let tagDraft: string[] = []
+let filtersOpen = false
 const expandedPresets = new Set<string>()
 
 /* ---------------------------------------------------------------- helpers */
@@ -354,6 +358,7 @@ function renderPresets(): void {
   const visible = filterAndSortPresets(presets, { script: scriptFilter, query: searchQuery, sort: sortOrder })
   el.presetCountTab.textContent = String(presets.length)
   el.presetCountLabel.textContent = `${plural(presets.length, 'preset')} stored locally`
+  renderFilterState()
   el.presetList.innerHTML = visible.map(presetCard).join('')
   const none = visible.length === 0
   el.emptyPresets.hidden = !none
@@ -362,6 +367,19 @@ function renderPresets(): void {
       ? 'No presets yet. Save the open settings window to start a library.'
       : 'No preset matches this filter.'
   }
+}
+
+/** The filter card says how much is narrowed away without opening it. */
+function renderFilterState(): void {
+  const active = (scriptFilter !== ALL_SCRIPTS ? 1 : 0) + (searchQuery.trim() ? 1 : 0) + (sortOrder !== prefs.defaultSort ? 1 : 0)
+  el.filterState.hidden = active === 0
+  el.filterState.textContent = active === 1 ? '1 filter' : `${active} filters`
+}
+
+function setFiltersOpen(open: boolean): void {
+  filtersOpen = open
+  el.filterBody.hidden = !open
+  el.filterToggle.setAttribute('aria-expanded', String(open))
 }
 
 function briefMetrics(results: PresetResults): string {
@@ -961,6 +979,7 @@ function wire(): void {
   el.tagInput.addEventListener('input', () => {
     if (el.tagInput.value.includes(',')) commitTagText()
   })
+  el.filterToggle.addEventListener('click', () => setFiltersOpen(!filtersOpen))
   el.presetSearch.addEventListener('input', () => {
     searchQuery = el.presetSearch.value
     renderPresets()
@@ -1203,6 +1222,7 @@ function renderVersion(): void {
 wire()
 renderVersion()
 renderTagInput()
+setFiltersOpen(false)
 applyPrefs()
 syncSettingsControls()
 renderAll()

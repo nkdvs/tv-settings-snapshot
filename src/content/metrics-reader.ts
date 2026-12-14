@@ -1,4 +1,4 @@
-import { parseMetricValue, parseRatio } from './metric-value'
+import { isLabelWord, labelWords, parseMetricValue, parseRatio } from './metric-value'
 import { METRIC_SCOPES } from './selectors'
 
 /** A figure and the label it belongs to. */
@@ -12,10 +12,6 @@ export interface MetricCell {
 const MAX_FIGURES_IN_CELL = 2
 /** Longer than any figure the report prints: a sentence that starts with a number is not one. */
 const MAX_FIGURE_LENGTH = 24
-/** A unit beside a figure — a currency code, a symbol, a multiplier. Never part of a label. */
-const UNIT = /^(?:[A-Z]{2,5}|[%$€£¥₹]|[×x]|[KMB]|bn|tn|pts?)$/
-/** A label is words. A token carrying a digit is a figure, accepted by the parser or not. */
-const isWord = (token: string): boolean => !UNIT.test(token) && !/\d/.test(token)
 
 /**
  * Whether a piece of text is a figure the report can print: a single number, or the slash pair the
@@ -47,12 +43,12 @@ export function figuresIn(root: Element): HTMLElement[] {
 export function labelFrom(root: Element, figures: readonly HTMLElement[]): string {
   let text = root.textContent ?? ''
   for (const figure of figures) text = text.replace(figure.textContent ?? '', ' ')
-  return text.split(/\s+/).filter(token => token && isWord(token)).join(' ')
+  return text.split(/\s+/).filter(isLabelWord).join(' ')
 }
 
 /** Labels are compared by their words, so a unit or an extra space is not a different metric. */
 export function labelKey(label: string): string {
-  return label.split(/\s+/).filter(token => token && isWord(token)).join(' ').toLowerCase()
+  return labelWords(label)
 }
 
 /**

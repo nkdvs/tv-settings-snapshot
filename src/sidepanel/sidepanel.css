@@ -23,7 +23,8 @@
   --accent: #E5A235;
   --accent-ink: #120E07;
   --accent-grad: linear-gradient(180deg, #F0B64A 0%, #D89222 100%);
-  --gold-text: linear-gradient(180deg, #FDE89B 0%, #E5A235 55%, #B56E14 100%);
+  --gold-text: linear-gradient(180deg, #FDE89B 0%, #F1C255 32%, #E29D28 65%, #B56E14 100%);
+  --tab-active-bg: #1B1E26;
   --pinned-line: #4A3718;
   --positive: #34D399;
   --danger: #F87171;
@@ -111,7 +112,19 @@ img {
   flex-direction: column;
   height: 100vh;
   min-width: 0;
-  background: var(--surface);
+  background-color: var(--surface);
+  /* The glow lives on the panel, so it runs behind the header, the tab bar and the first cards. */
+  background-image:
+    linear-gradient(180deg, rgba(11, 12, 14, 0) 0%, rgba(11, 12, 14, 0.5) 34%, var(--surface) 68%),
+    url('../brand/header-bg-glow.png');
+  background-repeat: no-repeat, no-repeat;
+  background-position: center top, right top;
+  background-size: 100% 100%, 100% auto;
+}
+
+[data-theme="light"] .shell {
+  background-image: none;
+  background-color: var(--surface);
 }
 
 /* Header */
@@ -123,11 +136,7 @@ img {
   gap: 10px;
   min-height: 76px;
   padding: 12px 16px;
-  background-color: #0A0B0E;
-  background-image: url('../brand/header-bg-glow.png');
-  background-size: cover;
-  background-position: right top;
-  background-repeat: no-repeat;
+  background-color: transparent;
   border-bottom: 1px solid rgba(41, 45, 54, 0.6);
   overflow: hidden;
   flex: none;
@@ -136,7 +145,6 @@ img {
 /* The glow art is tuned for the dark header; the warm light theme keeps its own flat band. */
 [data-theme="light"] .header {
   background-color: var(--header-bg);
-  background-image: none;
   border-bottom-color: var(--line);
 }
 
@@ -247,15 +255,15 @@ img {
 }
 
 .header-btn:hover {
-  border-color: var(--accent);
-  background: rgba(229, 162, 53, 0.14);
+  border-color: rgba(229, 162, 53, 0.8);
+  background: var(--tab-active-bg);
   color: #FDE89B;
   box-shadow: 0 0 10px rgba(229, 162, 53, 0.22);
 }
 
 .header-btn.is-active {
   border-color: var(--accent);
-  background: rgba(229, 162, 53, 0.16);
+  background: var(--tab-active-bg);
   color: #FDE89B;
   box-shadow: 0 0 0 1px rgba(229, 162, 53, 0.5), 0 0 12px rgba(229, 162, 53, 0.28);
 }
@@ -269,30 +277,31 @@ img {
   color: var(--accent);
 }
 
-/* Tabs: an inset segmented card with a raised active pane and a gold rail beneath it */
+/* Tabs: an edge-to-edge bar with a raised active pane and a gold rail beneath it */
 .tab-bar {
   display: flex;
   align-items: stretch;
   height: var(--tab-h);
   flex: none;
-  margin: 14px 16px 0;
-  background: #0C0D11;
-  border: 1px solid rgba(88, 94, 108, 0.45);
-  border-radius: 12px;
+  margin: 0;
+  border-radius: 0;
+  background: rgba(11, 12, 14, 0.55);
+  border: 0;
+  border-bottom: 1px solid rgba(41, 45, 54, 0.6);
   overflow: hidden;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 [data-theme="light"] .tab-bar {
   background: var(--header-bg);
-  border-color: var(--line);
-  box-shadow: none;
+  border-bottom-color: var(--line);
 }
 
 .tab {
   position: relative;
   flex: 1 1 0;
   min-width: 0;
+  margin: 0;
+  border-radius: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -340,11 +349,11 @@ img {
 
 .tab.is-active {
   color: #F3F4F6;
-  background: linear-gradient(180deg, #1C1E24 0%, #15171C 100%);
+  background: var(--tab-active-bg);
 }
 
 .tab.is-active:hover {
-  background: linear-gradient(180deg, #1F2128 0%, #171920 100%);
+  background: #20242C;
 }
 
 /* The gold rail sits on the bottom edge of the active pane and glows softly */
@@ -381,6 +390,7 @@ img {
   overflow-y: auto;
   overflow-x: hidden;
   padding: 12px 16px 16px;
+  background: transparent;
 }
 
 .view {
@@ -840,10 +850,98 @@ img {
   color: var(--positive);
 }
 
-/* Presets toolbar */
-.presets-toolbar {
-  margin-bottom: 9px;
+/* Preset filters */
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   min-width: 0;
+}
+
+.action-bar .muted {
+  font-size: 10.5px;
+  min-width: 0;
+}
+
+.presets-actions {
+  margin-bottom: 9px;
+}
+
+.filter-card {
+  border-radius: 10px;
+  margin-bottom: 9px;
+}
+
+.filter-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: var(--card-header);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filter-head:hover {
+  color: var(--accent);
+}
+
+.filter-head[aria-expanded="true"] {
+  border-bottom-color: var(--card-head-line);
+}
+
+.filter-icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.filter-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.filter-state {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--input-line);
+  border-radius: 999px;
+  background: var(--input-bg);
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.filter-chev {
+  flex: none;
+  color: var(--muted);
+  transform: rotate(0deg);
+  transition: transform 140ms ease;
+}
+
+.filter-head[aria-expanded="true"] .filter-chev {
+  transform: rotate(90deg);
+}
+
+.filter-body {
+  padding: 10px 11px 11px;
+  background: var(--card-bg);
+}
+
+.filter-body .field:last-child {
+  margin-bottom: 0;
 }
 
 .search-row {
@@ -1006,9 +1104,9 @@ img {
   flex: 0 1 auto;
   min-width: 0;
   padding: 3px 10px;
-  border: 1px solid rgba(52, 211, 153, 0.28);
+  border: 1px solid #303542;
   border-radius: 999px;
-  background: #101614;
+  background: rgba(16, 18, 22, 0.75);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1018,8 +1116,8 @@ img {
 }
 
 [data-theme="light"] .preset-brief {
-  background: rgba(15, 138, 95, 0.08);
-  border-color: rgba(15, 138, 95, 0.3);
+  background: #FFFDF9;
+  border-color: var(--input-line);
 }
 
 .brief-net {
@@ -1558,10 +1656,6 @@ img {
 @media (max-width: 360px) {
   .header {
     padding: 10px 12px;
-  }
-
-  .tab-bar {
-    margin: 10px 12px 0;
   }
 
   .content {
