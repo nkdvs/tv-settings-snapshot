@@ -27,7 +27,7 @@
       <div class="widths" id="widths">
         <button type="button" data-width="320">320 px</button>
         <button type="button" data-width="380" class="is-active">380 px</button>
-        <button type="button" data-width="560">560 px</button>
+        <button type="button" data-width="520">520 px</button>
       </div>
       <div class="bar">
         <button data-scenario="import-warn">Tab 1 · Warn on Export</button>
@@ -64,10 +64,10 @@
 
     const presets = [
       {
-        id: 'p-guard', name: 'Guarded Accumulation · 4H', scriptTitle: 'Investor DCA',
+        id: 'p-guard', name: 'Very Long Strategy Name Example With Extra Words', scriptTitle: 'Regime Compact',
         tags: ['4H', 'Guarded', 'Gold'], notes: 'Protective SL on · Ledger XIRR 38.2%',
-        pinned: true, createdAt: now - 7200000, updatedAt: now - 7200000, settings,
-        results: { source: 'tester', capturedAt: now - 7200000, metrics: { netProfit: '+841.53 USD', netProfitPct: '+84.15%', maxDd: '-11.2%', winRate: '68.4%', profitFactor: '2.14', trades: '17' } },
+        pinned: true, createdAt: now - 7200000, updatedAt: now - 1800000, settings,
+        results: { source: 'tester', capturedAt: now - 1800000, metrics: { netProfit: '2,500.00 USD', netProfitPct: '+52.71%', maxDd: '−11.96%', maxDdAmount: '−1,000.00 USD', winRate: '53.33%', profitFactor: '2.794', trades: '30' } },
       },
       {
         id: 'p-harvest', name: 'Harvesting Default · 1D', scriptTitle: 'Investor DCA',
@@ -78,7 +78,7 @@
         id: 'p-breakout', name: 'Breakout Study · 1H', scriptTitle: 'Momentum Breakout',
         tags: ['1H', 'Research'], notes: 'Captured from the report after the range switch.',
         pinned: false, createdAt: now - 3600000, updatedAt: now - 1800000, settings: variant,
-        results: { source: 'fallback', capturedAt: now - 1800000, metrics: { netProfit: '+182.40 USD', netProfitPct: '+18.2%', maxDd: '−6.4%', winRate: '51.0%', profitFactor: '1.32', trades: '112' } },
+        results: { source: 'fallback', capturedAt: now - 1800000, metrics: { netProfit: '182.40 USD', netProfitPct: '+18.2%', maxDd: '−6.4%', winRate: '51.0%', profitFactor: '1.32' } },
       },
     ]
 

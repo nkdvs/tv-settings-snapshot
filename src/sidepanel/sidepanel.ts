@@ -12,6 +12,7 @@ import {
   diffSettings,
   exportPackJson,
   filterAndSortPresets,
+  formatCompactMetric,
   importPackJson,
   parseQuickPasteResults,
   renamePreset,
@@ -85,22 +86,6 @@ const el = {
   saveCurrent: byId<HTMLButtonElement>('save-current'),
   presetList: byId('preset-list'),
   emptyPresets: byId('empty-presets'),
-  resultsEditor: byId('results-editor'),
-  resultsTitle: byId('results-title'),
-  resultsBanner: byId('results-banner'),
-  resultsClose: byId<HTMLButtonElement>('results-close'),
-  quickPaste: byId<HTMLTextAreaElement>('quick-paste'),
-  extractNumbers: byId<HTMLButtonElement>('extract-numbers'),
-  resultsNotes: byId<HTMLTextAreaElement>('results-notes'),
-  clearResults: byId<HTMLButtonElement>('clear-results'),
-  saveResults: byId<HTMLButtonElement>('save-results'),
-  diffView: byId('diff-view'),
-  diffTitle: byId('diff-title'),
-  diffTarget: byId<HTMLSelectElement>('diff-target'),
-  diffList: byId('diff-list'),
-  diffEmpty: byId('diff-empty'),
-  applyDiff: byId<HTMLButtonElement>('apply-diff'),
-  diffClose: byId<HTMLButtonElement>('diff-close'),
   themeSelect: byId<HTMLSelectElement>('theme-select'),
   compactCards: byId<HTMLInputElement>('compact-cards'),
   autoAttach: byId<HTMLInputElement>('auto-attach'),
@@ -116,32 +101,37 @@ const el = {
   packFile: byId<HTMLInputElement>('pack-file'),
 }
 
-const kpiInputs: Record<TesterMetricKey, HTMLInputElement> = {
-  netProfit: byId<HTMLInputElement>('kpi-net-profit'),
-  netProfitPct: byId<HTMLInputElement>('kpi-net-profit-pct'),
-  maxDd: byId<HTMLInputElement>('kpi-max-dd'),
-  winRate: byId<HTMLInputElement>('kpi-win-rate'),
-  profitFactor: byId<HTMLInputElement>('kpi-profit-factor'),
-  trades: byId<HTMLInputElement>('kpi-trades'),
-}
-
 /** The results editor edits every figure the extractor can read. */
 const EDITOR_METRICS: ReadonlyArray<readonly [TesterMetricKey, string]> = [
   ['netProfit', 'Total P&L'],
   ['netProfitPct', 'Total P&L %'],
   ['maxDd', 'Max DD %'],
+  ['maxDdAmount', 'Max DD amount'],
   ['winRate', 'Win Rate'],
   ['profitFactor', 'Profit Factor'],
   ['trades', 'Total Trades'],
 ]
 
-/** The expanded well: the header keeps the two percentages, so they are never repeated here. */
-const WELL_METRICS: ReadonlyArray<readonly [TesterMetricKey, string]> = [
-  ['netProfit', 'Total P&L'],
-  ['winRate', 'Win Rate'],
-  ['profitFactor', 'PF'],
-  ['trades', 'Trades'],
+interface WellCell {
+  readonly key: TesterMetricKey
+  readonly label: string
+  /** The figure shown when the primary key is missing. */
+  readonly fallback?: TesterMetricKey
+  readonly tone: 'sign' | 'coral' | 'plain'
+  /** The drawdown column shows the magnitude: the header pill already carries the signed percentage. */
+  readonly magnitude?: boolean
+}
+
+/** The expanded well. The header keeps the two percentages, so they are never repeated here. */
+const WELL_CELLS: readonly WellCell[] = [
+  { key: 'netProfit', label: 'Net Profit', tone: 'sign' },
+  { key: 'maxDdAmount', label: 'Max Drawdown', fallback: 'maxDd', tone: 'coral', magnitude: true },
+  { key: 'winRate', label: 'Win Rate', tone: 'plain' },
+  { key: 'profitFactor', label: 'Profit Factor', tone: 'plain' },
+  { key: 'trades', label: 'Trades', tone: 'plain' },
 ]
+
+type PromptKind = 'diff' | 'edit'
 
 const live = typeof chrome !== 'undefined' && Boolean(chrome.tabs) && Boolean(chrome.runtime?.id)
 
@@ -159,8 +149,9 @@ let lastTab: 'import' | 'presets' = 'import'
 let scriptFilter = ALL_SCRIPTS
 let searchQuery = ''
 let sortOrder: SortOrder = DEFAULT_PREFS.defaultSort
-let resultsPresetId: string | null = null
-let diffPresetId: string | null = null
+/** At most one inline prompt card is open across the whole list. */
+let activePrompt: { presetId: string; kind: PromptKind } | null = null
+let promptBanner = ''
 let toastTimer: number | undefined
 let clearTimer: number | undefined
 let clearArmed = false
@@ -367,30 +358,96 @@ function renderPresets(): void {
 function briefMetrics(results: PresetResults): string {
   const netPct = results.metrics.netProfitPct
   const maxDd = results.metrics.maxDd
-  if (!netPct && !maxDd) return ''
   const parts: string[] = []
   if (netPct) parts.push(`<span class="brief-net">${esc(netPct)}</span>`)
   if (maxDd) parts.push(`<span class="brief-dd">${esc(maxDd)}</span>`)
-  return `[ ${parts.join(' / ')} ]`
+  return parts.join('<span class="brief-sep" aria-hidden="true">|</span>')
+}
+
+function briefTitle(results: PresetResults): string {
+  return `Net %: ${results.metrics.netProfitPct ?? '—'}\nMax DD %: ${results.metrics.maxDd ?? '—'}`
+}
+
+/** One metric column. The visible figure is compact; the tooltip keeps the exact report text. */
+function metricWell(results: PresetResults): string {
+  const cells = WELL_CELLS.map(cell => {
+    const raw = results.metrics[cell.key] ?? (cell.fallback ? results.metrics[cell.fallback] : undefined) ?? ''
+    const compact = formatCompactMetric(raw)
+    const shown = cell.magnitude ? compact.replace(/^[-−]/, '') : compact
+    const negative = /^[-−]/.test(raw)
+    const tone = cell.tone === 'plain' ? '' : cell.tone === 'coral' || negative ? ' is-neg' : ' is-pos'
+    return `<div class="metric"><span class="metric-k">${cell.label}</span><span class="metric-v${tone}"${raw ? ` title="${esc(raw)}"` : ''}>${esc(shown)}</span></div>`
+  })
+  return `<div class="metrics">${cells.join('')}</div>`
+}
+
+function diffPrompt(preset: Preset): string {
+  const options: string[] = []
+  if (chartTab) options.push('<option value="dialog">Open dialog</option>')
+  for (const other of presets) {
+    if (other.id !== preset.id) options.push(`<option value="${esc(other.id)}">${esc(other.name)}</option>`)
+  }
+  return `<section class="preset-prompt" data-prompt="diff">
+      <div class="prompt-head">
+        <h3 class="prompt-title">Diff · ${esc(preset.name)}</h3>
+        <button class="icon-btn" type="button" data-act="prompt-close" title="Close" aria-label="Close diff">×</button>
+      </div>
+      <label class="field field-inline"><span>Compare against</span>
+        <select class="prompt-diff-target">${options.join('')}</select>
+      </label>
+      <div class="prompt-diff-list diff-table"></div>
+      <p class="prompt-diff-empty empty" hidden>No differences.</p>
+      <button class="btn btn-gold btn-block" type="button" data-act="apply-diff" disabled>Apply 0 changes</button>
+    </section>`
+}
+
+function editPrompt(preset: Preset): string {
+  const fields = EDITOR_METRICS.map(([key, label]) => {
+    const value = preset.results?.metrics[key] ?? ''
+    return `<label class="field">${label}<input type="text" data-kpi="${key}" value="${esc(value)}" /></label>`
+  }).join('')
+  return `<section class="preset-prompt" data-prompt="edit">
+      <div class="prompt-head">
+        <h3 class="prompt-title">Results · ${esc(preset.name)}</h3>
+        <button class="icon-btn" type="button" data-act="prompt-close" title="Close" aria-label="Close results editor">×</button>
+      </div>
+      <p class="banner prompt-banner"${promptBanner ? '' : ' hidden'}>${esc(promptBanner)}</p>
+      <label class="field">Quick paste
+        <textarea class="prompt-paste" rows="4" placeholder="Paste Strategy Tester or ledger text here"></textarea>
+      </label>
+      <button class="btn btn-secondary btn-small" type="button" data-act="extract-numbers">Extract numbers</button>
+      <div class="kpi-grid">${fields}</div>
+      <label class="field">Notes / Custom KPIs
+        <textarea class="prompt-notes" rows="3" placeholder="Anything worth remembering about these figures">${esc(preset.notes)}</textarea>
+      </label>
+      <div class="btn-row">
+        <button class="btn btn-secondary" type="button" data-act="clear-results">Clear results</button>
+        <button class="btn btn-gold" type="button" data-act="save-results">Save results</button>
+      </div>
+    </section>`
 }
 
 function presetCard(preset: Preset): string {
   const open = expandedPresets.has(preset.id)
+  const diffOpen = activePrompt?.presetId === preset.id && activePrompt.kind === 'diff'
+  const editOpen = activePrompt?.presetId === preset.id && activePrompt.kind === 'edit'
   const results = preset.results
   const metrics = results !== undefined && Object.keys(results.metrics).length > 0
   const brief = metrics && results ? briefMetrics(results) : ''
+  const briefTip = metrics && results ? briefTitle(results) : ''
   const tags = preset.tags.map((tag, index) => `<span class="tag ${tagColorClass(index)}">${esc(tag)}</span>`).join('')
   const well = metrics && results
-    ? `<div class="metrics">${WELL_METRICS.map(([key, label]) => `<div class="metric"><span class="metric-k">${label}</span><span class="metric-v">${esc(results.metrics[key] ?? '—')}</span></div>`).join('')}</div>
-       <div class="results-source"><span>${sourceLabel(results)} · ${relative(results.capturedAt)}</span><span class="source-actions"><button class="icon-btn" type="button" data-act="capture" title="Capture tester results" aria-label="Capture tester results">↻</button><button class="icon-btn" type="button" data-act="edit-results" title="Edit results" aria-label="Edit results">✎</button></span></div>`
-    : `<div class="capture-bar"><button class="capture-btn" type="button" data-act="capture">+ Capture tester results</button><button class="capture-btn" type="button" data-act="paste">Enter / Paste</button></div>`
+    ? `${metricWell(results)}
+       <div class="results-source"><span>${sourceLabel(results)} · ${relative(results.capturedAt)}</span><span class="source-actions"><button class="icon-btn btn-prompt" type="button" data-act="capture" title="Capture tester results" aria-label="Capture tester results">↻</button><button class="icon-btn btn-prompt${editOpen ? ' is-active' : ''}" type="button" data-act="edit-results" title="Edit results" aria-label="Edit results">✎</button></span></div>`
+    : `<div class="capture-bar"><button class="capture-btn" type="button" data-act="capture">+ Capture tester results</button><button class="capture-btn btn-prompt${editOpen ? ' is-active' : ''}" type="button" data-act="paste">Enter / Paste</button></div>`
   const notes = preset.notes ? `<p class="preset-notes">${esc(preset.notes)}</p>` : ''
+  const prompt = activePrompt?.presetId === preset.id ? (activePrompt.kind === 'diff' ? diffPrompt(preset) : editPrompt(preset)) : ''
   return `<article class="preset${preset.pinned ? ' is-pinned' : ''}${open ? ' is-open' : ''}" data-id="${esc(preset.id)}">
     <div class="preset-head">
       <button class="star${preset.pinned ? ' is-pinned' : ''}" type="button" data-act="pin" title="${preset.pinned ? 'Unpin' : 'Pin'}" aria-label="${preset.pinned ? 'Unpin' : 'Pin'}">${preset.pinned ? '★' : '☆'}</button>
       <button class="preset-title" type="button" data-act="toggle" aria-expanded="${open}" title="${esc(preset.name)}"><span class="preset-name">${esc(preset.name)}</span></button>
-      ${brief ? `<span class="preset-brief" title="Net profit / max drawdown">${brief}</span>` : ''}
-      <button class="chev" type="button" data-act="toggle" aria-expanded="${open}" title="${open ? 'Collapse' : 'Expand'} preset details" aria-label="${open ? 'Collapse' : 'Expand'} preset details">${open ? '▾' : '▸'}</button>
+      ${brief ? `<span class="preset-brief" title="${esc(briefTip)}">${brief}</span>` : ''}
+      <button class="chev" type="button" data-act="toggle" aria-expanded="${open}" title="${open ? 'Collapse' : 'Expand'} preset details" aria-label="${open ? 'Collapse' : 'Expand'} preset details">${open ? '⌄' : '›'}</button>
       <button class="menu-btn" type="button" data-act="menu" title="More" aria-label="More actions">⋮</button>
     </div>
     <div class="preset-menu" hidden>
@@ -404,7 +461,7 @@ function presetCard(preset: Preset): string {
       ${tags}
       <span class="strip-actions">
         <button class="btn btn-gold btn-xs" type="button" data-act="apply">Apply</button>
-        <button class="btn btn-secondary btn-xs" type="button" data-act="diff">Diff</button>
+        <button class="btn btn-secondary btn-xs btn-prompt${diffOpen ? ' is-active' : ''}" type="button" data-act="diff">Diff</button>
       </span>
     </div>
     <div class="preset-drawer"${open ? '' : ' hidden'}>
@@ -414,6 +471,7 @@ function presetCard(preset: Preset): string {
     </div>
     <div class="confirm" hidden><p class="confirm-text"></p><div class="btn-row"><button class="btn btn-gold" type="button" data-act="apply-force">Apply anyway</button><button class="btn btn-secondary" type="button" data-act="apply-cancel">Cancel</button></div></div>
     <div class="delete-confirm" hidden><p>Delete “${esc(preset.name)}”? This cannot be undone.</p><div class="btn-row"><button class="btn btn-danger" type="button" data-act="delete-yes">Delete</button><button class="btn btn-secondary" type="button" data-act="delete-no">Cancel</button></div></div>
+    ${prompt}
   </article>`
 }
 
@@ -588,135 +646,177 @@ async function captureForPreset(preset: Preset): Promise<void> {
     showToast('Tester results captured.', 'ok')
     return
   }
-  openResultsEditor(preset, `The report could not be read (${summary.reason ?? 'unknown'}). Paste the figures or type them in.`)
+  openPrompt(preset, 'edit', `The report could not be read (${summary.reason ?? 'unknown'}). Paste the figures or type them in.`)
   showToast('Tester capture needs manual entry.', 'warn')
 }
 
-function openResultsEditor(preset: Preset | null, banner = ''): void {
-  resultsPresetId = preset?.id ?? null
-  el.resultsTitle.textContent = preset ? `Results · ${preset.name}` : 'Tester results'
-  el.resultsBanner.hidden = !banner
-  el.resultsBanner.textContent = banner
-  for (const [key] of EDITOR_METRICS) kpiInputs[key].value = preset?.results?.metrics[key] ?? ''
-  el.resultsNotes.value = preset?.notes ?? ''
-  el.quickPaste.value = ''
-  el.diffView.hidden = true
-  el.resultsEditor.hidden = false
-  el.resultsEditor.scrollIntoView({ block: 'nearest' })
+/* ---------------------------------------------------------------- inline prompts */
+
+function promptCard(kind?: PromptKind): HTMLElement | null {
+  const selector = kind ? `.preset-prompt[data-prompt="${kind}"]` : '.preset-prompt'
+  return el.presetList.querySelector<HTMLElement>(selector)
 }
 
-function closeResultsEditor(): void {
-  el.resultsEditor.hidden = true
-  resultsPresetId = null
+function promptField<T extends HTMLElement>(root: HTMLElement, selector: string): T | null {
+  return root.querySelector<T>(selector)
+}
+
+function setPrompt(kind: PromptKind, preset: Preset, banner = ''): void {
+  activePrompt = { presetId: preset.id, kind }
+  promptBanner = banner
+  renderPresets()
+}
+
+/** One prompt at a time: the same trigger closes it, any other trigger replaces it. */
+async function togglePrompt(preset: Preset, kind: PromptKind): Promise<void> {
+  if (activePrompt?.presetId === preset.id && activePrompt.kind === kind) {
+    activePrompt = null
+    promptBanner = ''
+    renderPresets()
+    return
+  }
+  if (kind === 'diff' && live) {
+    const tab = await activeTab().catch(() => null)
+    chartTab = Boolean(tab?.id)
+  }
+  activePrompt = { presetId: preset.id, kind }
+  promptBanner = ''
+  renderPresets()
+  if (kind === 'diff') void renderDiff()
+  else promptCard('edit')?.querySelector<HTMLTextAreaElement>('.prompt-paste')?.focus()
+}
+
+function openPrompt(preset: Preset, kind: PromptKind, banner = ''): void {
+  setPrompt(kind, preset, banner)
+  if (kind === 'edit') promptCard('edit')?.querySelector<HTMLTextAreaElement>('.prompt-paste')?.focus()
+}
+
+function closePrompt(): void {
+  activePrompt = null
+  promptBanner = ''
+  diffRequestSeq += 1
+  renderPresets()
 }
 
 async function saveResults(): Promise<void> {
-  const preset = findPreset(resultsPresetId ?? undefined)
-  if (!preset) {
+  const preset = findPreset(activePrompt?.presetId)
+  const card = promptCard('edit')
+  if (!preset || !card) {
     showToast('No preset is selected for these results.', 'error')
     return
   }
   const metrics: TesterMetrics = {}
   for (const [key] of EDITOR_METRICS) {
-    const value = kpiInputs[key].value.trim()
+    const value = promptField<HTMLInputElement>(card, `[data-kpi="${key}"]`)?.value.trim() ?? ''
     if (value) metrics[key] = value
   }
+  const notes = promptField<HTMLTextAreaElement>(card, '.prompt-notes')?.value.trim() ?? ''
   const results: PresetResults | undefined = Object.keys(metrics).length
     ? { source: preset.results?.source ?? 'manual', capturedAt: Date.now(), metrics }
     : undefined
-  presets = updatePreset(presets, preset.id, { results, notes: el.resultsNotes.value.trim() })
+  presets = updatePreset(presets, preset.id, { results, notes })
   await persistPresets()
-  closeResultsEditor()
+  activePrompt = null
+  promptBanner = ''
   renderPresets()
   showToast(results ? 'Tester results saved.' : 'Results cleared.', 'ok')
 }
 
 async function clearResults(): Promise<void> {
-  const preset = findPreset(resultsPresetId ?? undefined)
+  const preset = findPreset(activePrompt?.presetId)
   if (!preset) return
   presets = updatePreset(presets, preset.id, { results: undefined })
   await persistPresets()
-  closeResultsEditor()
+  activePrompt = null
+  promptBanner = ''
   renderPresets()
   showToast('Results cleared.', 'ok')
 }
 
 function extractFromPaste(): void {
-  const metrics = parseQuickPasteResults(el.quickPaste.value)
+  const card = promptCard('edit')
+  if (!card) return
+  const metrics = parseQuickPasteResults(promptField<HTMLTextAreaElement>(card, '.prompt-paste')?.value ?? '')
   const found = Object.keys(metrics).length
   if (!found) {
     showToast('No headline figures were found in that text.', 'warn')
     return
   }
   for (const [key] of EDITOR_METRICS) {
-    if (metrics[key]) kpiInputs[key].value = metrics[key]
+    const input = promptField<HTMLInputElement>(card, `[data-kpi="${key}"]`)
+    if (input && metrics[key]) input.value = metrics[key]
   }
   showToast(`Extracted ${plural(found, 'figure')}.`, 'ok')
 }
 
 /* ---------------------------------------------------------------- diff */
 
-async function openDiff(preset: Preset, target?: string): Promise<void> {
-  diffPresetId = preset.id
-  el.diffTitle.textContent = `Diff · ${preset.name}`
-  if (live) {
-    const tab = await activeTab().catch(() => null)
-    chartTab = Boolean(tab?.id)
-  }
-  const options: string[] = []
-  if (chartTab) options.push('<option value="dialog">Open dialog</option>')
-  for (const other of presets) {
-    if (other.id !== preset.id) options.push(`<option value="${esc(other.id)}">${esc(other.name)}</option>`)
-  }
-  el.diffTarget.innerHTML = options.join('')
-  if (target && options.some(option => option.includes(`value="${esc(target)}"`))) el.diffTarget.value = target
-  else if (chartTab) el.diffTarget.value = 'dialog'
-  else if (options.length) el.diffTarget.value = el.diffTarget.options[0]?.value ?? ''
-  el.resultsEditor.hidden = true
-  el.diffView.hidden = false
-  el.diffView.scrollIntoView({ block: 'nearest' })
-  void renderDiff()
-}
-
 function renderDiffRows(rows: readonly DiffRow[]): void {
+  const card = promptCard('diff')
+  if (!card) return
+  const list = promptField<HTMLElement>(card, '.prompt-diff-list')
+  const empty = promptField<HTMLElement>(card, '.prompt-diff-empty')
+  const apply = promptField<HTMLButtonElement>(card, '[data-act="apply-diff"]')
   const changed = rows.filter(row => row.changed)
-  el.diffList.innerHTML = changed.length
-    ? `<table><colgroup><col style="width:42%"><col style="width:29%"><col style="width:29%"></colgroup><thead><tr><th>Setting</th><th>Current</th><th>Preset</th></tr></thead><tbody>${changed.map(row => `<tr><td>${esc(row.label)}${row.occurrence ? ` #${row.occurrence + 1}` : ''}</td><td class="from">${esc(display(row.from))}</td><td class="to">${esc(display(row.to))}</td></tr>`).join('')}</tbody></table>`
-    : ''
-  el.diffEmpty.hidden = changed.length > 0
-  if (!changed.length) el.diffEmpty.textContent = 'No differences.'
-  el.applyDiff.disabled = changed.length === 0
-  el.applyDiff.textContent = `Apply ${plural(changed.length, 'change')}`
+  if (list) {
+    list.innerHTML = changed.length
+      ? `<table><colgroup><col style="width:42%"><col style="width:29%"><col style="width:29%"></colgroup><thead><tr><th>Setting</th><th>Current</th><th>Preset</th></tr></thead><tbody>${changed.map(row => `<tr><td>${esc(row.label)}${row.occurrence ? ` #${row.occurrence + 1}` : ''}</td><td class="from">${esc(display(row.from))}</td><td class="to">${esc(display(row.to))}</td></tr>`).join('')}</tbody></table>`
+      : ''
+  }
+  if (empty) {
+    empty.hidden = changed.length > 0
+    if (!changed.length) empty.textContent = 'No differences.'
+  }
+  if (apply) {
+    apply.disabled = changed.length === 0
+    apply.textContent = `Apply ${plural(changed.length, 'change')}`
+  }
 }
 
-/** One status line inside the Diff body, never a dialog and never a disabled control. */
+/** One status line inside the Diff card, never a dialog and never a disabled control. */
 function showDiffStatus(message: string): void {
-  el.diffList.innerHTML = ''
-  el.diffEmpty.hidden = false
-  el.diffEmpty.textContent = message
-  el.applyDiff.disabled = true
-  el.applyDiff.textContent = 'Apply 0 changes'
+  const card = promptCard('diff')
+  if (!card) return
+  const list = promptField<HTMLElement>(card, '.prompt-diff-list')
+  const empty = promptField<HTMLElement>(card, '.prompt-diff-empty')
+  const apply = promptField<HTMLButtonElement>(card, '[data-act="apply-diff"]')
+  if (list) list.innerHTML = ''
+  if (empty) {
+    empty.hidden = false
+    empty.textContent = message
+  }
+  if (apply) {
+    apply.disabled = true
+    apply.textContent = 'Apply 0 changes'
+  }
 }
 
-let diffRequest = 0
+/** Monotonic, so a reply for a comparison the user already left can never paint over the new one. */
+let diffRequestSeq = 0
 
 async function renderDiff(): Promise<void> {
-  const request = ++diffRequest
-  const preset = findPreset(diffPresetId ?? undefined)
-  if (!preset) return
-  const target = el.diffTarget.value
+  const card = promptCard('diff')
+  const preset = findPreset(activePrompt?.presetId)
+  if (!card || !preset) return
+  const request = ++diffRequestSeq
+  const target = promptField<HTMLSelectElement>(card, '.prompt-diff-target')?.value ?? ''
   // Every selection starts clean, so a message from the previous comparison cannot survive it.
-  el.diffList.innerHTML = ''
-  el.diffEmpty.hidden = true
-  el.applyDiff.disabled = true
-  el.applyDiff.textContent = 'Apply 0 changes'
+  const list = promptField<HTMLElement>(card, '.prompt-diff-list')
+  const empty = promptField<HTMLElement>(card, '.prompt-diff-empty')
+  const apply = promptField<HTMLButtonElement>(card, '[data-act="apply-diff"]')
+  if (list) list.innerHTML = ''
+  if (empty) empty.hidden = true
+  if (apply) {
+    apply.disabled = true
+    apply.textContent = 'Apply 0 changes'
+  }
   if (!target) {
     showDiffStatus('Choose a preset or the open dialog to compare against.')
     return
   }
   if (target === 'dialog') {
     const reply = await send({ kind: 'readDialogSettings' })
-    if (request !== diffRequest) return
+    if (request !== diffRequestSeq) return
     if (!reply.ok || !('settings' in reply)) {
       showDiffStatus(reply.ok ? 'The settings window returned nothing.' : reply.code === 'no-dialog' ? MISSING_DIALOG_HINT : reply.error)
       return
@@ -725,7 +825,7 @@ async function renderDiff(): Promise<void> {
     return
   }
   const other = findPreset(target)
-  if (request !== diffRequest) return
+  if (request !== diffRequestSeq) return
   if (!other) {
     showDiffStatus('That preset is no longer in the library.')
     return
@@ -734,13 +834,10 @@ async function renderDiff(): Promise<void> {
 }
 
 async function applyDiff(): Promise<void> {
-  const preset = findPreset(diffPresetId ?? undefined)
+  const preset = findPreset(activePrompt?.presetId)
   if (!preset) return
   const applied = await applyPresetToDialog(preset, false)
-  if (applied) {
-    el.diffView.hidden = true
-    diffPresetId = null
-  }
+  if (applied) closePrompt()
 }
 
 /* ---------------------------------------------------------------- pack & settings */
@@ -856,17 +953,6 @@ function wire(): void {
     el.presetName.focus()
     showToast('Name the preset, then choose Save preset.', 'ok')
   })
-  el.resultsClose.addEventListener('click', closeResultsEditor)
-  el.extractNumbers.addEventListener('click', extractFromPaste)
-  el.saveResults.addEventListener('click', () => void saveResults())
-  el.clearResults.addEventListener('click', () => void clearResults())
-  el.diffClose.addEventListener('click', () => {
-    diffRequest += 1
-    el.diffView.hidden = true
-    diffPresetId = null
-  })
-  el.diffTarget.addEventListener('change', () => void renderDiff())
-  el.applyDiff.addEventListener('click', () => void applyDiff())
   el.themeSelect.addEventListener('change', readSettingsControls)
   el.compactCards.addEventListener('change', readSettingsControls)
   el.autoAttach.addEventListener('change', readSettingsControls)
@@ -935,6 +1021,7 @@ function wire(): void {
     } else if (act === 'delete-yes') {
       presets = deletePreset(presets, preset.id)
       expandedPresets.delete(preset.id)
+      if (activePrompt?.presetId === preset.id) activePrompt = null
       void persistPresets()
       renderPresets()
       showToast('Preset deleted.', 'ok')
@@ -943,11 +1030,8 @@ function wire(): void {
       if (strip) strip.hidden = true
     } else if (act === 'capture') {
       void captureForPreset(preset)
-    } else if (act === 'paste') {
-      openResultsEditor(preset)
-      el.quickPaste.focus()
-    } else if (act === 'edit-results') {
-      openResultsEditor(preset)
+    } else if (act === 'paste' || act === 'edit-results') {
+      void togglePrompt(preset, 'edit')
     } else if (act === 'apply') {
       void applyPresetToDialog(preset, false)
     } else if (act === 'apply-force') {
@@ -956,8 +1040,22 @@ function wire(): void {
       const strip = card.querySelector<HTMLElement>('.confirm')
       if (strip) strip.hidden = true
     } else if (act === 'diff') {
-      void openDiff(preset)
+      void togglePrompt(preset, 'diff')
+    } else if (act === 'prompt-close') {
+      closePrompt()
+    } else if (act === 'extract-numbers') {
+      extractFromPaste()
+    } else if (act === 'save-results') {
+      void saveResults()
+    } else if (act === 'clear-results') {
+      void clearResults()
+    } else if (act === 'apply-diff') {
+      void applyDiff()
     }
+  })
+  el.presetList.addEventListener('change', event => {
+    const target = event.target as HTMLElement
+    if (target.closest('.prompt-diff-target')) void renderDiff()
   })
   document.addEventListener('click', event => {
     const target = event.target as HTMLElement
@@ -1026,20 +1124,16 @@ declare global {
 }
 
 function previewDiff(presetId: string | null, rows: DiffRow[]): void {
-  diffRequest += 1
-  diffPresetId = presetId
-  el.diffTitle.textContent = presetId ? `Diff · ${findPreset(presetId)?.name ?? 'Preset'}` : 'Diff'
-  el.diffTarget.innerHTML = '<option value="dialog">Open dialog</option>'
-  el.resultsEditor.hidden = true
-  el.diffView.hidden = false
-  renderDiffRows(rows)
+  diffRequestSeq += 1
+  activePrompt = presetId ? { presetId, kind: 'diff' } : null
+  promptBanner = ''
+  renderPresets()
+  if (activePrompt) renderDiffRows(rows)
 }
 
 function applyPreview(patch: PreviewState): void {
-  el.resultsEditor.hidden = true
-  el.diffView.hidden = true
-  resultsPresetId = null
-  diffPresetId = null
+  activePrompt = null
+  promptBanner = ''
   if (patch.prefs) prefs = sanitizePrefs({ ...prefs, ...patch.prefs })
   if (patch.presets) presets = patch.presets
   if (patch.chartTab !== undefined) chartTab = patch.chartTab
@@ -1052,9 +1146,20 @@ function applyPreview(patch: PreviewState): void {
   if (patch.lastImport) showImportDiff(patch.lastImport)
   if (patch.results) {
     const preset = findPreset(patch.results.presetId ?? undefined) ?? null
-    openResultsEditor(preset, patch.results.banner ?? '')
-    if (patch.results.metrics) for (const [key] of EDITOR_METRICS) kpiInputs[key].value = patch.results.metrics[key] ?? ''
-    if (patch.results.notes !== undefined) el.resultsNotes.value = patch.results.notes
+    if (preset) {
+      activePrompt = { presetId: preset.id, kind: 'edit' }
+      promptBanner = patch.results.banner ?? ''
+      renderPresets()
+      const card = promptCard('edit')
+      if (card && patch.results.metrics) {
+        for (const [key] of EDITOR_METRICS) {
+          const input = promptField<HTMLInputElement>(card, `[data-kpi="${key}"]`)
+          if (input) input.value = patch.results.metrics[key] ?? ''
+        }
+      }
+      const notes = card ? promptField<HTMLTextAreaElement>(card, '.prompt-notes') : null
+      if (notes && patch.results.notes !== undefined) notes.value = patch.results.notes
+    }
   }
   if (patch.diff) previewDiff(patch.diff.presetId ?? null, patch.diff.rows ?? [])
   if (patch.toast) showToast(patch.toast, patch.toastKind ?? 'ok')

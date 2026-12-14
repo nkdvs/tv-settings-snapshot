@@ -170,6 +170,30 @@ assert.equal(lib.parseQuickPasteResults('Net Profit  +142.4%').netProfitPct, '+1
 assert.equal(lib.parseQuickPasteResults('Net Profit  +142.4%').netProfit, undefined, 'and leaves the amount empty rather than duplicating it')
 assert.equal(lib.parseQuickPasteResults('Net Profit —').netProfit, undefined, 'a placeholder is not a figure')
 
+// Compact display: thousands keep one decimal, currency suffixes and a leading plus are dropped.
+assert.equal(lib.formatCompactMetric('999'), '999')
+assert.equal(lib.formatCompactMetric('1000'), '1.0K')
+assert.equal(lib.formatCompactMetric('2500'), '2.5K')
+assert.equal(lib.formatCompactMetric('-12450'), '-12.5K')
+assert.equal(lib.formatCompactMetric('217126.13 USD'), '217.1K')
+assert.equal(lib.formatCompactMetric('53.33%'), '53.33%', 'a percentage is never scaled')
+assert.equal(lib.formatCompactMetric('2.794'), '2.794')
+assert.equal(lib.formatCompactMetric('+841.53'), '841.53', 'a leading plus is not shown')
+assert.equal(lib.formatCompactMetric(''), '—')
+assert.equal(lib.formatCompactMetric('1,240.50 USD'), '1.2K', 'thousands separators are read, not trusted as text')
+
+// The drawdown keeps its percentage for the pill and its amount for the widened well column.
+const drawdown = lib.createPreset({
+  name: 'Drawdown',
+  scriptTitle: 'x',
+  settings: [{ label: 'A', value: 1 }],
+  results: { source: 'tester', capturedAt: 1, metrics: { maxDd: '\u221211.96%', maxDdAmount: '\u22121,000.00 USD', netProfit: '-12450' } },
+})
+assert.equal(drawdown.results.metrics.maxDd, '\u221211.96%')
+assert.equal(drawdown.results.metrics.maxDdAmount, '\u22121,000.00 USD', 'the drawdown amount survives normalisation')
+assert.equal(lib.formatCompactMetric(drawdown.results.metrics.maxDdAmount), '-1.0K')
+assert.equal(lib.importPackJson(lib.exportPackJson([drawdown]), []).presets[0].results.metrics.maxDdAmount, '\u22121,000.00 USD', 'a pack round trip keeps the amount')
+
 // A preset saved before the split keeps its percentage instead of losing it.
 const legacy = lib.sanitizePresetStore({
   schema: 1,

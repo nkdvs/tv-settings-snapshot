@@ -141,6 +141,23 @@ function cleanTags(tags: string[]): string[] {
   return appendTags([], tags.join(',')).tags
 }
 
+/**
+ * A figure for a narrow metric column: anything above 999 becomes thousands with one decimal, a
+ * currency suffix is dropped, a leading plus is not shown and a minus is kept.
+ */
+export function formatCompactMetric(raw: string): string {
+  const text = String(raw).trim()
+  if (!text) return '—'
+  const plain = text.replace(/^\+/, '').replace(/\s+[A-Za-z]{2,5}$/, '')
+  const value = parseMetricValue(plain)
+  if (value === null) return plain
+  const magnitude = Math.abs(value)
+  if (magnitude <= 999) return plain
+  // Round the thousands rather than the ratio: 12450 is 12.5K, not 12.4K.
+  const thousands = Math.round(magnitude / 100) / 10
+  return `${value < 0 ? '-' : ''}${thousands.toFixed(1)}K`
+}
+
 function cleanResults(results: PresetResults): PresetResults {
   return { source: results.source, capturedAt: results.capturedAt, metrics: normalizeMetrics(results.metrics) }
 }
@@ -367,7 +384,7 @@ function readResults(value: unknown, presetName: unknown): PresetResults {
 export function parseQuickPasteResults(text: string): TesterMetrics {
   const metrics: TesterMetrics = {}
   const lines = String(text).split(/\r?\n|\t|\|/)
-  for (const key of Object.keys(ALIASES) as TesterMetricKey[]) {
+  for (const key of Object.keys(ALIASES) as PasteKey[]) {
     for (const line of lines) {
       if (metrics[key]) break
       for (const alias of ALIASES[key]) {
@@ -384,7 +401,10 @@ export function parseQuickPasteResults(text: string): TesterMetrics {
 
 const PNL_ALIAS = ['total p&l', 'total pnl', 'net profit', 'net p&l', 'net pnl'] as const
 
-const ALIASES: Record<TesterMetricKey, readonly string[]> = {
+/** A label can name these directly. The amounts beside a percentage are read with their label. */
+type PasteKey = Exclude<TesterMetricKey, 'maxDdAmount'>
+
+const ALIASES: Record<PasteKey, readonly string[]> = {
   netProfit: PNL_ALIAS,
   netProfitPct: PNL_ALIAS,
   maxDd: ['max equity drawdown', 'max drawdown'],

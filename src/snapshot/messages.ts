@@ -2,10 +2,10 @@
 // the panel bundle never pulls page code in by importing it.
 
 /**
- * The figures the Strategy Tester report prints. Total P&L is two facts: the amount and the
- * percentage, so the header badge and the expanded well never repeat one another.
+ * The figures the Strategy Tester report prints. Total P&L and Max Drawdown are each two facts —
+ * the amount and the percentage — so the header pill and the expanded well never repeat one another.
  */
-export type TesterMetricKey = 'netProfit' | 'netProfitPct' | 'maxDd' | 'winRate' | 'profitFactor' | 'trades'
+export type TesterMetricKey = 'netProfit' | 'netProfitPct' | 'maxDd' | 'maxDdAmount' | 'winRate' | 'profitFactor' | 'trades'
 
 /** Display text exactly as the report showed it, keyed by the five headline metrics. */
 export type TesterMetrics = Partial<Record<TesterMetricKey, string>>

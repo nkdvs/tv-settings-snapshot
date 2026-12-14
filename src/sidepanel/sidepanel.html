@@ -93,46 +93,6 @@
         </div>
         <div id="preset-list" class="preset-list"></div>
         <p id="empty-presets" class="empty" hidden>No presets yet. Save the open settings window to start a library.</p>
-
-        <section id="results-editor" class="subview" hidden>
-          <div class="subview-head">
-            <h3 id="results-title">Tester results</h3>
-            <button id="results-close" class="icon-btn" type="button" title="Close" aria-label="Close results editor">×</button>
-          </div>
-          <div id="results-banner" class="banner" hidden></div>
-          <label class="field">Quick paste
-            <textarea id="quick-paste" rows="4" placeholder="Paste Strategy Tester or ledger text here"></textarea>
-          </label>
-          <button id="extract-numbers" class="btn btn-secondary btn-small" type="button">Extract numbers</button>
-          <div class="kpi-grid">
-            <label class="field">Total P&amp;L<input id="kpi-net-profit" type="text" placeholder="+841.53 USD" /></label>
-            <label class="field">Total P&amp;L %<input id="kpi-net-profit-pct" type="text" placeholder="+84.15%" /></label>
-            <label class="field">Max DD %<input id="kpi-max-dd" type="text" placeholder="-11.2%" /></label>
-            <label class="field">Win Rate<input id="kpi-win-rate" type="text" placeholder="68.4%" /></label>
-            <label class="field">Profit Factor<input id="kpi-profit-factor" type="text" placeholder="2.14" /></label>
-            <label class="field">Total Trades<input id="kpi-trades" type="text" placeholder="17" /></label>
-          </div>
-          <label class="field">Notes / Custom KPIs
-            <textarea id="results-notes" rows="3" placeholder="Anything worth remembering about these figures"></textarea>
-          </label>
-          <div class="btn-row">
-            <button id="clear-results" class="btn btn-secondary" type="button">Clear results</button>
-            <button id="save-results" class="btn btn-gold" type="button">Save results</button>
-          </div>
-        </section>
-
-        <section id="diff-view" class="subview" hidden>
-          <div class="subview-head">
-            <h3 id="diff-title">Diff</h3>
-            <button id="diff-close" class="icon-btn" type="button" title="Close" aria-label="Close diff">×</button>
-          </div>
-          <label class="field field-inline"><span>Compare against</span>
-            <select id="diff-target"></select>
-          </label>
-          <div id="diff-list" class="diff-table"></div>
-          <p id="diff-empty" class="empty" hidden>No differences.</p>
-          <button id="apply-diff" class="btn btn-gold btn-block" type="button" disabled>Apply 0 changes</button>
-        </section>
       </section>
 
       <section id="view-settings" class="view" hidden>

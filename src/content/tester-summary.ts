@@ -5,8 +5,8 @@ import { SEL } from './selectors'
 import type { TesterMetricKey, TesterMetrics, TesterSummary } from '../snapshot/messages'
 import { parseMetricValue, parseRatio } from './metric-value'
 
-/** A metric a label can name directly. The percentage of Total P&L is read beside its amount. */
-type LabelKey = Exclude<TesterMetricKey, 'netProfitPct'>
+/** A metric a label can name directly. The amounts beside a percentage are read with their label. */
+type LabelKey = Exclude<TesterMetricKey, 'netProfitPct' | 'maxDdAmount'>
 
 /** Canonical aliases, compared against a cell's words rather than its markup. */
 const ALIASES: Record<LabelKey, readonly string[]> = {
@@ -109,14 +109,19 @@ function assign(metrics: TesterMetrics, cell: MetricCell): void {
     assignNetProfit(metrics, cell, texts)
     return
   }
+  if (key === 'maxDd') {
+    assignDrawdown(metrics, cell, texts)
+    return
+  }
   if (metrics[key]) return
   const figure = figureText(texts, key)
   if (figure) metrics[key] = figure
 }
 
 /**
- * Total P&L prints an amount and a percentage in one card. They are two different facts: the amount
- * belongs to `netProfit`, the percentage to `netProfitPct`, and neither overwrites the other.
+ * Total P&L and Max Drawdown each print an amount and a percentage in one card. They are different
+ * facts: the amount fills the widened well column, the percentage fills the header pill, and neither
+ * overwrites the other.
  */
 function assignNetProfit(metrics: TesterMetrics, cell: MetricCell, texts: readonly string[]): void {
   if (!metrics.netProfit) {
@@ -126,6 +131,17 @@ function assignNetProfit(metrics: TesterMetrics, cell: MetricCell, texts: readon
   if (!metrics.netProfitPct) {
     const percent = texts.find(text => text.includes('%'))
     if (percent) metrics.netProfitPct = percent
+  }
+}
+
+function assignDrawdown(metrics: TesterMetrics, cell: MetricCell, texts: readonly string[]): void {
+  if (!metrics.maxDd) {
+    const percent = texts.find(text => text.includes('%'))
+    if (percent) metrics.maxDd = percent
+  }
+  if (!metrics.maxDdAmount) {
+    const amount = cell.figures.find(figure => !(figure.textContent ?? '').includes('%'))
+    if (amount) metrics.maxDdAmount = amountText(amount)
   }
 }
 
