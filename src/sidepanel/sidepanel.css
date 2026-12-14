@@ -108,23 +108,50 @@ img {
 }
 
 .shell {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
   min-width: 0;
   background-color: var(--surface);
-  /* The glow lives on the panel, so it runs behind the header, the tab bar and the first cards. */
-  background-image:
-    linear-gradient(180deg, rgba(11, 12, 14, 0) 0%, rgba(11, 12, 14, 0.5) 34%, var(--surface) 68%),
-    url('../brand/header-bg-glow.png');
-  background-repeat: no-repeat, no-repeat;
-  background-position: center top, right top;
-  background-size: 100% 100%, 100% auto;
 }
 
-[data-theme="light"] .shell {
+/*
+ * The glow is its own layer behind the panel's children, masked to nothing before its bottom
+ * edge, so there is no hard horizontal cut where it ends.
+ */
+:root:not([data-theme="light"]) #shell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 210px;
+  background-image: url('../brand/header-bg-glow.png');
+  background-size: cover;
+  background-position: right top;
+  background-repeat: no-repeat;
+  mix-blend-mode: lighten;
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 0;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.8) 45%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.8) 45%, rgba(0, 0, 0, 0) 100%);
+}
+
+#shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* The toast is the one child that must stay pinned to the panel. */
+#shell > .toast {
+  position: fixed;
+}
+
+[data-theme="light"] #shell::before {
+  content: none;
   background-image: none;
-  background-color: var(--surface);
 }
 
 /* Header */
@@ -157,8 +184,8 @@ img {
 }
 
 .brand-logo {
-  width: 55px;
-  height: 55px;
+  width: 60px;
+  height: 60px;
   object-fit: contain;
   flex-shrink: 0;
   border: none;
@@ -200,10 +227,22 @@ img {
 }
 
 .brand-num {
-  background: var(--gold-text);
+  display: inline-block;
+  line-height: 1;
+  background: linear-gradient(180deg, #FFF1B8 0%, #F7C948 48%, #E5A235 100%);
   -webkit-background-clip: text;
   background-clip: text;
+  -webkit-text-fill-color: transparent;
   color: transparent;
+  opacity: 1;
+  filter: none;
+  text-shadow: none;
+}
+
+[data-theme="light"] .brand-num {
+  background: linear-gradient(180deg, #D9931E 0%, #B87A14 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
 }
 
 .brand-sub {
@@ -283,9 +322,9 @@ img {
   align-items: stretch;
   height: var(--tab-h);
   flex: none;
-  margin: 0;
+  margin: 0 0px 10px 0px;
   border-radius: 0;
-  background: rgba(11, 12, 14, 0.55);
+  background: rgba(11, 12, 14, 0.45);
   border: 0;
   border-bottom: 1px solid rgba(41, 45, 54, 0.6);
   overflow: hidden;
