@@ -39,8 +39,8 @@ masks it to transparent behind the header, tab bar and first cards.
   **✎** open their card directly under the row they belong to, one at a time. Total P&L and drawdown
   are stored as an amount and a percentage separately; a preset saved before that split is migrated
   on load. A preset takes at most three tags.
-- **Settings** (gear) — theme, compact cards, capture defaults, storage backup and the edition card.
-- **Contact** (envelope) — opens a mail draft to `support@nk618.com` with a feedback subject.
+- **Settings** (gear) — capture defaults, default sort and storage backup.
+- **Contact** (envelope) — opens a mail draft to `nksoft.inquiries@gmail.com` with a feedback subject.
 
 Every action is active by default and reads the chart on click. With no settings window open the
 panel warns in place instead of disabling anything; nothing is polled and nothing is submitted

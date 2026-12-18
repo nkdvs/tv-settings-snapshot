@@ -92,8 +92,6 @@ const el = {
   filterToggle: byId<HTMLButtonElement>('filter-toggle'),
   filterBody: byId<HTMLDivElement>('filter-body'),
   filterState: byId('filter-state'),
-  themeSelect: byId<HTMLSelectElement>('theme-select'),
-  compactCards: byId<HTMLInputElement>('compact-cards'),
   autoAttach: byId<HTMLInputElement>('auto-attach'),
   showDiff: byId<HTMLInputElement>('show-diff'),
   defaultSort: byId<HTMLSelectElement>('default-sort'),
@@ -101,9 +99,6 @@ const el = {
   importPack: byId<HTMLButtonElement>('import-pack'),
   exportAll: byId<HTMLButtonElement>('export-all'),
   clearPresets: byId<HTMLButtonElement>('clear-presets'),
-  editionStatus: byId('edition-status'),
-  licenseKey: byId<HTMLInputElement>('license-key'),
-  activateLicense: byId<HTMLButtonElement>('activate-license'),
   packFile: byId<HTMLInputElement>('pack-file'),
 }
 
@@ -320,8 +315,6 @@ function applyPrefs(): void {
 }
 
 function syncSettingsControls(): void {
-  el.themeSelect.value = prefs.theme
-  el.compactCards.checked = prefs.compactCards
   el.autoAttach.checked = prefs.autoAttachResults
   el.showDiff.checked = prefs.showDiffSummary
   el.defaultSort.value = prefs.defaultSort
@@ -543,6 +536,15 @@ async function exportSnapshot(): Promise<void> {
 }
 
 async function importSnapshot(): Promise<void> {
+  const probe = await send({ kind: 'status' })
+  if (!probe.ok) {
+    reportFailure(probe)
+    return
+  }
+  if (!('status' in probe) || !probe.status.dialogOpen) {
+    showToast(MISSING_DIALOG_HINT, 'warn')
+    return
+  }
   let text: string | null = null
   try {
     text = await pickTextFile('.csv,text/csv')
@@ -905,8 +907,6 @@ async function clearAllPresets(): Promise<void> {
 function readSettingsControls(): void {
   prefs = sanitizePrefs({
     ...prefs,
-    theme: el.themeSelect.value === 'light' ? 'light' : 'dark',
-    compactCards: el.compactCards.checked,
     autoAttachResults: el.autoAttach.checked,
     showDiffSummary: el.showDiff.checked,
     defaultSort: el.defaultSort.value as SortOrder,
@@ -922,7 +922,7 @@ function readSettingsControls(): void {
 /** The contact button hands the request to the mail client without navigating the panel. */
 function openContact(): void {
   const link = document.createElement('a')
-  link.href = 'mailto:support@nk618.com?subject=NK618%20Feedback'
+  link.href = 'mailto:nksoft.inquiries@gmail.com?subject=NK618%20Feedback'
   link.target = '_blank'
   link.rel = 'noopener noreferrer'
   link.click()
@@ -997,8 +997,6 @@ function wire(): void {
     el.presetName.focus()
     showToast('Name the preset, then choose Save preset.', 'ok')
   })
-  el.themeSelect.addEventListener('change', readSettingsControls)
-  el.compactCards.addEventListener('change', readSettingsControls)
   el.autoAttach.addEventListener('change', readSettingsControls)
   el.showDiff.addEventListener('change', readSettingsControls)
   el.defaultSort.addEventListener('change', readSettingsControls)
@@ -1023,9 +1021,6 @@ function wire(): void {
   })
   el.exportAll.addEventListener('click', exportAll)
   el.clearPresets.addEventListener('click', () => void clearAllPresets())
-  el.activateLicense.addEventListener('click', () => {
-    showToast(el.licenseKey.value.trim() ? 'License activation arrives in phase 2.' : 'Enter a license key first.', 'warn')
-  })
   el.toastClose.addEventListener('click', () => {
     el.toast.hidden = true
   })
@@ -1227,7 +1222,6 @@ applyPrefs()
 syncSettingsControls()
 renderAll()
 setView('import')
-el.editionStatus.textContent = 'Phase 1 · unlimited presets on this device.'
 
 if (live) {
   void (async () => {

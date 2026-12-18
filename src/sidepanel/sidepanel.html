@@ -117,19 +117,6 @@
 
       <section id="view-settings" class="view" hidden>
         <article class="card">
-          <div class="card-head"><span class="card-icon">🎨</span><h2>Appearance</h2></div>
-          <div class="card-body">
-            <label class="field field-inline"><span>Theme</span>
-              <select id="theme-select">
-                <option value="dark">NK Obsidian Dark</option>
-                <option value="light">Warm Light</option>
-              </select>
-            </label>
-            <label class="check-row"><input id="compact-cards" type="checkbox" /><span>Compact preset cards<em>Hide notes and collapse metric wells for denser lists.</em></span></label>
-          </div>
-        </article>
-
-        <article class="card">
           <div class="card-head"><span class="card-icon">📊</span><h2>Capture &amp; Apply Defaults</h2></div>
           <div class="card-body">
             <label class="check-row"><input id="auto-attach" type="checkbox" /><span>Auto-attach Tester results on save<em>Reads headline tester metrics once when saving. Falls back softly to manual or paste entry if TradingView's layout changes.</em></span></label>
@@ -156,17 +143,6 @@
             </div>
             <input id="pack-file" type="file" accept=".json,application/json" hidden />
             <button id="clear-presets" class="btn btn-danger btn-block" type="button">Clear all presets</button>
-          </div>
-        </article>
-
-        <article class="card">
-          <div class="card-head"><span class="card-icon">🔑</span><h2>NK618 Edition</h2></div>
-          <div class="card-body">
-            <p id="edition-status" class="muted">Phase 1 · unlimited presets on this device.</p>
-            <label class="field">License key
-              <input id="license-key" type="text" placeholder="Enter license key..." />
-            </label>
-            <button id="activate-license" class="btn btn-secondary btn-block" type="button">Activate</button>
           </div>
         </article>
       </section>
