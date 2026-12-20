@@ -71,7 +71,7 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 const el = {
   shell: byId<HTMLDivElement>('shell'),
   brandLogo: byId<HTMLImageElement>('brand-logo'),
-  contact: byId<HTMLButtonElement>('btn-contact'),
+  github: byId<HTMLButtonElement>('btn-github'),
   gear: byId<HTMLButtonElement>('gear'),
   tabImport: byId<HTMLButtonElement>('tab-import'),
   tabPresets: byId<HTMLButtonElement>('tab-presets'),
@@ -976,9 +976,9 @@ function openExternal(url: string): void {
   link.remove()
 }
 
-/** The contact button hands the request to the mail client without navigating the panel. */
-function openContact(): void {
-  openExternal('mailto:nksoft.inquiries@gmail.com?subject=nkdvs%20Feedback')
+/** The GitHub button opens the nkdvs repository without navigating the panel. */
+function openGitHub(): void {
+  openExternal('https://github.com/nkdvs')
 }
 
 function ctaButtons(): ReadonlyArray<readonly [HTMLButtonElement, CtaIntent]> {
@@ -1065,7 +1065,7 @@ function wire(): void {
   el.brandLogo.addEventListener('error', () => {
     el.brandLogo.hidden = true
   })
-  el.contact.addEventListener('click', openContact)
+  el.github.addEventListener('click', openGitHub)
   el.ctaCustomize.addEventListener('click', () => chooseCta('customize'))
   el.ctaRequest.addEventListener('click', () => chooseCta('request'))
   el.ctaFeedback.addEventListener('click', () => chooseCta('feedback'))

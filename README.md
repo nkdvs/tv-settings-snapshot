@@ -55,7 +55,7 @@ masks it to transparent behind the header, tab bar and first cards.
   button. Export downloads the same `.csv` snapshot; Import fills the open dialog without pressing
   OK and shows `Filled N · Click OK` in a badge that clears after 3 seconds. Switching the Setting
   off removes the host and disconnects the observer, leaving zero trace on the page.
-- **Contact** (envelope) — opens a mail draft to `nksoft.inquiries@gmail.com` with a feedback subject.
+- **GitHub** (octocat mark) — opens `https://github.com/nkdvs` in a new tab.
 
 Presets and preferences saved under the previous brand's storage keys are carried over to the
 `nkdvs` keys once on load, then the legacy keys are removed.
