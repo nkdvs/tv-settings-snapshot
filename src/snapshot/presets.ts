@@ -7,6 +7,9 @@ export const PREFS_KEY = 'nkdvs:prefs'
 /** Keys written under the previous brand; read once so saved presets survive the rename. */
 export const LEGACY_PRESETS_KEY = 'nk618:presets'
 export const LEGACY_PREFS_KEY = 'nk618:prefs'
+/** Top-level chrome.storage.local preference: the Export / Import shortcut inside the settings dialog. */
+export const DIALOG_SHORTCUTS_KEY = 'dialogShortcutsEnabled'
+export const DEFAULT_DIALOG_SHORTCUTS_ENABLED = true
 export const SCHEMA_VERSION = 1
 export const ALL_SCRIPTS = 'All Scripts'
 
@@ -104,6 +107,11 @@ export function sanitizePrefs(value: unknown): Prefs {
 
 function isSortOrder(value: unknown): value is SortOrder {
   return value === 'pinned-newest' || value === 'newest' || value === 'oldest' || value === 'name' || value === 'script'
+}
+
+/** The dialog shortcut stays on unless the user explicitly switched it off. */
+export function sanitizeDialogShortcuts(value: unknown): boolean {
+  return value !== false
 }
 
 export function newPresetId(now = Date.now()): string {

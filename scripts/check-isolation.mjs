@@ -57,14 +57,29 @@ for (const file of textFilesUnder(path.join(root, 'src'))) {
   }
 }
 
-// The content script draws nothing: the panel owns downloads and the file chooser.
-const mounts = ['document.body.appendChild(', 'document.body.append(', 'document.body.prepend(', 'document.head.appendChild(', 'document.head.append(', 'document.documentElement.appendChild(']
-const mounted = mounts.reduce((total, call) => total + count(content, call), 0)
-assert.equal(mounted, 0, `the content script mounts ${mounted} nodes onto the page, where it should mount none`)
-assert.equal(count(content, 'URL.createObjectURL'), 0, 'the content script creates a download URL, so the panel is not the only surface')
-assert.equal(count(content, 'createElement("style")') + count(content, "createElement('style')"), 0, 'the content script creates a stylesheet')
+// The content script draws nothing onto the page itself: the panel owns page-level downloads and
+// file choosers. Its one mount is the closed Shadow DOM host inside the settings dialog footer,
+// gated by the dialogShortcutsEnabled preference; it never touches document.head/body and never
+// injects a global stylesheet.
+const pageMounts = [
+  'document.body.appendChild(',
+  'document.body.append(',
+  'document.body.prepend(',
+  'document.head.appendChild(',
+  'document.head.append(',
+  'document.documentElement.appendChild(',
+]
+const mounted = pageMounts.reduce((total, call) => total + count(content, call), 0)
+assert.equal(mounted, 0, `the content script mounts ${mounted} nodes onto document.head/body, where it should mount none`)
+assert.equal(count(content, 'document.head'), 0, 'the content script references document.head, so a stylesheet could be injected globally')
+assert.equal(count(content, 'URL.createObjectURL'), 0, 'the content script creates a download URL outside the dialog shadow root')
+const styleElements = count(content, 'createElement("style")') + count(content, "createElement('style')")
+assert.equal(styleElements, 1, `the content script creates ${styleElements} style elements; only the dialog host shadow root may carry one`)
 assert.equal(count(content, 'injectStyle'), 0, 'the content script injects a stylesheet')
-assert.equal(count(content, 'attachShadow'), 0, 'the content script attaches a shadow root')
+assert.equal(count(content, 'attachShadow'), 1, `the content script attaches ${count(content, 'attachShadow')} shadow roots; only the dialog host may`)
+assert.match(content, /attachShadow\(\{\s*mode:\s*["']closed["']\s*\}\)/, 'the dialog host must attach a closed shadow root')
+assert.ok(count(content, 'data-nkdvs-dialog-host') >= 1, 'the dialog host attribute is the only node the content script mounts')
+assert.ok(count(content, 'dialogShortcutsEnabled') >= 1, 'the dialog host mount must be gated by dialogShortcutsEnabled')
 
 // A snapshot must never press TradingView's OK button.
 for (const marker of ['submit-button', 'dialogSubmit', 'clickSubmit', 'applyAndSubmit']) {
@@ -75,6 +90,8 @@ for (const marker of ['submit-button', 'dialogSubmit', 'clickSubmit', 'applyAndS
 for (const marker of ['setInterval(', 'requestAnimationFrame(']) {
   assert.equal(count(panel, marker), 0, `the side panel carries ${marker}, so it polls instead of reacting`)
 }
+// So does the content script: the dialog observer is mutation-driven, never a poll.
+assert.equal(count(content, 'setInterval('), 0, 'the content script carries setInterval(, so the dialog observer would poll')
 
 // The worker has one job, applied on start and on install.
 assert.ok(count(background, 'setPanelBehavior(') >= 1, 'the worker never calls setPanelBehavior')
@@ -92,4 +109,4 @@ if (existsSync(outDir)) {
 }
 
 const kb = text => `${Math.round(text.length / 1024)} kb`
-console.log(`Isolation: 0 legacy names, ${mounted} transient mounts, no auto-submit, no panel polling; ${scanned} built files scanned (content ${kb(content)}, worker ${kb(background)}, panel ${kb(panel)})`)
+console.log(`Isolation: 0 legacy names, 0 page mounts (one closed shadow host gated by dialogShortcutsEnabled), no auto-submit, no panel polling; ${scanned} built files scanned (content ${kb(content)}, worker ${kb(background)}, panel ${kb(panel)})`)

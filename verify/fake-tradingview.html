@@ -21,7 +21,10 @@
     .content-1 > div { padding: 3px 0; }
     .content-1 input[type="text"], .content-1 input[type="number"], .content-1 input:not([type]) { width: 100%; padding: 4px 6px; background: #09090b; color: #f3f3f5; border: 1px solid #34343a; border-radius: 4px; }
     .content-1 [role="combobox"] { width: 100%; text-align: left; }
-    .footer-1 { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+    .footer-1 { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 16px 20px; }
+    .footer-1 .buttons-1 { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .footer-1 button { height: 34px; border-radius: 8px; }
+    #property-actions { width: 100px; padding: 0; }
     #bottom-area { margin-top: 16px; }
     .bottom-widgetbar-content.backtesting { border: 1px solid #3a3a40; border-radius: 8px; padding: 10px; background: #111114; }
     .js-hidden { display: none; }
@@ -69,12 +72,26 @@ Smoke test
 2. In this page's console, stub the extension APIs and inject the built content script:
 
 window.__logs = []
+window.__storage = { dialogShortcutsEnabled: true }
+window.__storageListeners = []
 window.chrome = {
   runtime: {
     id: 'fake',
     onMessage: { addListener: listener => { window.__listener = listener } },
     sendMessage: async () => { throw new Error('no panel here') },
   },
+  storage: {
+    local: {
+      get: async keys => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).filter(key => key in window.__storage).map(key => [key, window.__storage[key]])),
+      set: async patch => Object.assign(window.__storage, patch),
+      remove: async () => {},
+    },
+    onChanged: { addListener: listener => window.__storageListeners.push(listener) },
+  },
+}
+window.__setDialogShortcuts = enabled => {
+  window.__storage.dialogShortcutsEnabled = enabled
+  window.__storageListeners.forEach(listener => listener({ dialogShortcutsEnabled: { newValue: enabled } }, 'local'))
 }
 const script = document.createElement('script')
 script.src = '../extension/content.js'
@@ -90,6 +107,10 @@ window.__openDialog = () => document.getElementById('open-settings').click()
 7. Click Tier 2 only, then repeat step 6: the summary source is "fallback".
    Click Tier 3 layout break: the summary is ok:false with reason "layout-changed".
    Click No tester: the summary is ok:false with reason "no-tester".
+8. Open settings, wait a moment: document.querySelectorAll('[data-nkdvs-dialog-host="1"]').length === 1,
+   alone in the footer right of #property-actions. Export / Import CSV live in its closed shadow root and
+   fill the dialog without submitting. __setDialogShortcuts(false) removes the host and stops the
+   observer; __fake.rerenderFooter() drops the host so the observer re-attaches exactly one.
 
 A pass: export returns Name,Value rows; import changes fields without submitting; status reports
 dialogOpen true, the script title "Investor DCA", the skipped colour count and the input count.
@@ -220,7 +241,13 @@ dialogOpen true, the script title "Investor DCA", the skipped colour count and t
           <div class="cell-titleWrap-n">Section heading</div>
           <div class="cell-topCenter-o">A row whose label and value share one cell</div>
         </div>
-        <div class="footer-1"><button id="cancel" type="button">Cancel</button><button type="button" data-qa-id="submit-button">Ok</button></div>`
+        <div class="footer-1">
+          <button type="button" id="property-actions" class="container-N84XScGn container-small-N84XScGn intent-default-N84XScGn border-thin-N84XScGn size-small-N84XScGn adjust-position-N84XScGn first-row-N84XScGn first-col-N84XScGn button-thGO1RZb defaultsButtonText-eh36DZHN" aria-haspopup="menu" aria-expanded="false"><span class="buttonChildren-thGO1RZb">Defaults</span></button>
+          <div class="buttons-1">
+            <button id="cancel" name="cancel" tabindex="0" type="button" class="button-mLEhCrVw small-mLEhCrVw black-mLEhCrVw secondary-mLEhCrVw"><span class="content-mLEhCrVw">Cancel</span></button>
+            <span class="submitButton-1"><button id="submit" name="submit" tabindex="0" type="button" data-qa-id="submit-button" class="button-mLEhCrVw small-mLEhCrVw black-mLEhCrVw primary-mLEhCrVw"><span class="content-mLEhCrVw">Ok</span></button></span>
+          </div>
+        </div>`
       root.replaceChildren(dialog)
 
       dialog.querySelectorAll('input').forEach(input => {
@@ -296,6 +323,16 @@ dialogOpen true, the script title "Investor DCA", the skipped colour count and t
         const cell = [...document.querySelectorAll('.card-x')].find(node => node.textContent.includes(label))
         const figure = cell?.querySelector('.change-x, .value-x')
         if (figure) figure.textContent = text
+      },
+      rerenderFooter() {
+        const dialog = document.querySelector('[data-name="indicator-properties-dialog"]')
+        const footer = dialog?.querySelector('.footer-1')
+        const actions = footer?.querySelector('#property-actions')
+        if (!footer || !actions) return
+        // A React re-render drops the injected host and replaces TradingView's own footer children.
+        footer.querySelectorAll('[data-nkdvs-dialog-host]').forEach(node => node.remove())
+        actions.replaceWith(actions.cloneNode(true))
+        refreshState()
       },
     }
 

@@ -48,6 +48,14 @@ assert.equal(lib.PREFS_KEY, 'nkdvs:prefs')
 assert.equal(lib.LEGACY_PRESETS_KEY, 'nk618:presets', 'the previous brand key is read once for migration')
 assert.equal(lib.LEGACY_PREFS_KEY, 'nk618:prefs')
 
+// The dialog shortcut preference lives top-level in chrome.storage.local and defaults on.
+assert.equal(lib.DIALOG_SHORTCUTS_KEY, 'dialogShortcutsEnabled')
+assert.equal(lib.DEFAULT_DIALOG_SHORTCUTS_ENABLED, true)
+assert.equal(lib.sanitizeDialogShortcuts(undefined), true, 'an unset preference leaves the shortcut enabled')
+assert.equal(lib.sanitizeDialogShortcuts(true), true)
+assert.equal(lib.sanitizeDialogShortcuts(false), false, 'only an explicit false turns the shortcut off')
+assert.equal(lib.sanitizeDialogShortcuts('false'), true)
+
 // Create and mutate.
 const alpha = lib.createPreset({ name: ' Alpha ', scriptTitle: 'Investor DCA', settings: base, tags: ['4H', ' 4H ', 'Gold'], notes: '  note  ' }, 1000, 'p-alpha')
 assert.equal(alpha.id, 'p-alpha')

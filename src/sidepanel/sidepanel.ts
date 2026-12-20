@@ -2,7 +2,9 @@ import { downloadText, fileBaseName, pickTextFile, toCsv } from '../content/csv'
 import { log, setLogPrefix } from '../content/log'
 import {
   ALL_SCRIPTS,
+  DEFAULT_DIALOG_SHORTCUTS_ENABLED,
   DEFAULT_PREFS,
+  DIALOG_SHORTCUTS_KEY,
   LEGACY_PREFS_KEY,
   LEGACY_PRESETS_KEY,
   MAX_TAGS,
@@ -20,6 +22,7 @@ import {
   importPackJson,
   parseQuickPasteResults,
   renamePreset,
+  sanitizeDialogShortcuts,
   sanitizePresetStore,
   sanitizePrefs,
   scriptNames,
@@ -106,6 +109,7 @@ const el = {
   autoAttach: byId<HTMLInputElement>('auto-attach'),
   showDiff: byId<HTMLInputElement>('show-diff'),
   defaultSort: byId<HTMLSelectElement>('default-sort'),
+  dialogShortcuts: byId<HTMLInputElement>('dialog-shortcuts'),
   storageSummary: byId('storage-summary'),
   importPack: byId<HTMLButtonElement>('import-pack'),
   exportAll: byId<HTMLButtonElement>('export-all'),
@@ -173,6 +177,7 @@ let lastTab: 'import' | 'presets' = 'import'
 let scriptFilter = ALL_SCRIPTS
 let searchQuery = ''
 let sortOrder: SortOrder = DEFAULT_PREFS.defaultSort
+let dialogShortcutsEnabled = DEFAULT_DIALOG_SHORTCUTS_ENABLED
 /** At most one inline prompt card is open across the whole list. */
 let activePrompt: { presetId: string; kind: PromptKind } | null = null
 let promptBanner = ''
@@ -343,6 +348,7 @@ function syncSettingsControls(): void {
   el.autoAttach.checked = prefs.autoAttachResults
   el.showDiff.checked = prefs.showDiffSummary
   el.defaultSort.value = prefs.defaultSort
+  el.dialogShortcuts.checked = dialogShortcutsEnabled
   el.sortOrder.value = prefs.defaultSort
   sortOrder = prefs.defaultSort
   el.attach.checked = prefs.autoAttachResults
@@ -942,6 +948,22 @@ function readSettingsControls(): void {
   renderPresets()
 }
 
+async function persistDialogShortcuts(): Promise<void> {
+  if (!live) return
+  try {
+    await chrome.storage.local.set({ [DIALOG_SHORTCUTS_KEY]: dialogShortcutsEnabled })
+  } catch (err) {
+    log.warn('panel: the dialog shortcut preference could not be saved', err)
+  }
+}
+
+/** Persists the Settings toggle; the content script reacts to the storage change live. */
+function readDialogShortcutsControl(): void {
+  dialogShortcutsEnabled = sanitizeDialogShortcuts(el.dialogShortcuts.checked)
+  syncSettingsControls()
+  void persistDialogShortcuts()
+}
+
 /* ---------------------------------------------------------------- events */
 
 /** Opens an external target without navigating the panel itself. */
@@ -1115,6 +1137,7 @@ function wire(): void {
   el.autoAttach.addEventListener('change', readSettingsControls)
   el.showDiff.addEventListener('change', readSettingsControls)
   el.defaultSort.addEventListener('change', readSettingsControls)
+  el.dialogShortcuts.addEventListener('change', readDialogShortcutsControl)
   el.importPack.addEventListener('click', () => el.packFile.click())
   el.packFile.addEventListener('change', () => {
     const file = el.packFile.files?.[0]
@@ -1263,6 +1286,7 @@ interface PreviewState {
   chartTab?: boolean
   presets?: Preset[]
   prefs?: Partial<Prefs>
+  dialogShortcuts?: boolean
   toast?: string
   toastKind?: ToastKind
   lastImport?: WriteSummary
@@ -1298,6 +1322,7 @@ function applyPreview(patch: PreviewState): void {
   el.ctaMessage.value = ''
   el.ctaTrap.value = ''
   if (patch.prefs) prefs = sanitizePrefs({ ...prefs, ...patch.prefs })
+  if (patch.dialogShortcuts !== undefined) dialogShortcutsEnabled = sanitizeDialogShortcuts(patch.dialogShortcuts)
   if (patch.presets) presets = patch.presets
   if (patch.chartTab !== undefined) chartTab = patch.chartTab
   expandedPresets.clear()
@@ -1348,11 +1373,12 @@ setView('import')
 if (live) {
   void (async () => {
     try {
-      const stored = await chrome.storage.local.get([PREFS_KEY, PRESETS_KEY, LEGACY_PREFS_KEY, LEGACY_PRESETS_KEY])
+      const stored = await chrome.storage.local.get([PREFS_KEY, PRESETS_KEY, LEGACY_PREFS_KEY, LEGACY_PRESETS_KEY, DIALOG_SHORTCUTS_KEY])
       const legacyPrefs = stored[LEGACY_PREFS_KEY]
       const legacyPresets = stored[LEGACY_PRESETS_KEY]
       prefs = sanitizePrefs(stored[PREFS_KEY] ?? legacyPrefs)
       presets = sanitizePresetStore(stored[PRESETS_KEY] ?? legacyPresets).presets
+      dialogShortcutsEnabled = sanitizeDialogShortcuts(stored[DIALOG_SHORTCUTS_KEY])
       // Presets and prefs saved under the old brand's keys move to the new namespace once.
       if (stored[PRESETS_KEY] === undefined && legacyPresets !== undefined) {
         await chrome.storage.local.set({ [PRESETS_KEY]: { schema: 1, presets } })

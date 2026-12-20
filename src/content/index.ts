@@ -6,7 +6,14 @@ import { ensureInputsTab, getDialogTitle, isDialogOpen } from './tabs'
 import { SEL } from './selectors'
 import { captureTesterSummary } from './tester-summary'
 import { writeSettings } from './write'
-import { changedRows, diffSettings } from '../snapshot/presets'
+import { startDialogShortcuts, stopDialogShortcuts } from './dialog-shortcuts'
+import {
+  DIALOG_SHORTCUTS_KEY,
+  DEFAULT_DIALOG_SHORTCUTS_ENABLED,
+  changedRows,
+  diffSettings,
+  sanitizeDialogShortcuts,
+} from '../snapshot/presets'
 import type { Command, DialogStatus, Reply, ReplyErrorCode, WriteSummary } from '../snapshot/messages'
 
 setLogPrefix('[nkdvs-snapshot]')
@@ -133,6 +140,48 @@ function fallbackFor(kind: Command['kind']): ReplyErrorCode {
   return 'no-dialog'
 }
 
+/* ---------------------------------------------------------------- dialog shortcuts */
+
+/** Bumped whenever the stored preference arrives, so an older read cannot overwrite a newer toggle. */
+let shortcutPreferenceSeq = 0
+
+function applyDialogShortcuts(enabled: boolean): void {
+  try {
+    if (enabled) startDialogShortcuts()
+    else stopDialogShortcuts()
+  } catch (err) {
+    log.warn('content: the dialog shortcut could not be applied', err)
+  }
+}
+
+/** Reads the preference on startup and mirrors it whenever the panel changes the stored value. */
+function initDialogShortcuts(): void {
+  const storage = typeof chrome !== 'undefined' ? chrome.storage : undefined
+  const seq = ++shortcutPreferenceSeq
+  void (async () => {
+    let enabled = DEFAULT_DIALOG_SHORTCUTS_ENABLED
+    try {
+      const stored = await storage?.local?.get(DIALOG_SHORTCUTS_KEY)
+      enabled = sanitizeDialogShortcuts(stored?.[DIALOG_SHORTCUTS_KEY])
+    } catch (err) {
+      log.warn('content: the dialog shortcut preference could not be read, so its default applies', err)
+    }
+    if (seq !== shortcutPreferenceSeq) return
+    applyDialogShortcuts(enabled)
+  })()
+  try {
+    storage?.onChanged?.addListener((changes, areaName) => {
+      if (areaName !== 'local') return
+      const change = changes[DIALOG_SHORTCUTS_KEY]
+      if (!change) return
+      shortcutPreferenceSeq += 1
+      applyDialogShortcuts(sanitizeDialogShortcuts(change.newValue))
+    })
+  } catch (err) {
+    log.warn('content: chrome.storage.onChanged is unavailable, so the shortcut toggle will not live-update', err)
+  }
+}
+
 declare global {
   interface Window {
     /** Set once the content script is live, so a re-injection cannot double up. */
@@ -142,6 +191,7 @@ declare global {
 
 if (!window.__nkdvsSnapshotLoaded) {
   window.__nkdvsSnapshotLoaded = true
+  initDialogShortcuts()
   if (!chrome.runtime?.onMessage) {
     log.warn('content: chrome.runtime.onMessage is unavailable, so the panel cannot reach this page')
   } else {

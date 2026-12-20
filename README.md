@@ -47,7 +47,14 @@ masks it to transparent behind the header, tab bar and first cards.
   `nksoft.inc@gmail.com`, or the blue Telegram button opens `@nkdvs`. Client-side spam controls: a
   honeypot field, a short dwell before sending, a one-a-minute cooldown, email/subject/message
   validation and hard length caps.
-- **Settings** (gear) — capture defaults, default sort and storage backup.
+- **Settings** (gear) — the **Dialog quick buttons** toggle (Export / Import CSV inside TradingView's
+  settings window, on by default, stored as `dialogShortcutsEnabled`), capture defaults, default sort
+  and storage backup.
+- **Dialog quick buttons** — a secondary shortcut inside the settings dialog footer: two 50 px icon
+  buttons (Export CSV / Import CSV) in a closed Shadow DOM host inserted right of the Defaults
+  button. Export downloads the same `.csv` snapshot; Import fills the open dialog without pressing
+  OK and shows `Filled N · Click OK` in a badge that clears after 3 seconds. Switching the Setting
+  off removes the host and disconnects the observer, leaving zero trace on the page.
 - **Contact** (envelope) — opens a mail draft to `nksoft.inquiries@gmail.com` with a feedback subject.
 
 Presets and preferences saved under the previous brand's storage keys are carried over to the
@@ -55,7 +62,8 @@ Presets and preferences saved under the previous brand's storage keys are carrie
 
 Every action is active by default and reads the chart on click. With no settings window open the
 panel warns in place instead of disabling anything; nothing is polled and nothing is submitted
-automatically. The content script adds no window or stylesheet to TradingView.
+automatically. The content script injects no global stylesheet or window: its only page node is the
+closed Shadow DOM dialog host, mounted only while `dialogShortcutsEnabled` is on.
 
 ## Verify
 
@@ -69,4 +77,6 @@ including the missing-dialog warning raised by clicking **Export CSV**, the inli
 cards and the CTA form.
 `verify/fake-tradingview.html` is a fake settings window and report strip for smoke-testing the built
 content script. The strip mirrors the live card markup: the amount and its currency in one span, the
-percentage beside it, and the trades card's `9/17` slash pair.
+percentage beside it, and the trades card's `9/17` slash pair. The dialog footer mirrors the live
+`footer-…` band with `#property-actions` and the Cancel / Ok group, and the smoke-test snippet stubs
+`chrome.storage` plus `__setDialogShortcuts(enabled)` so the dialog shortcut toggle can be exercised.

@@ -26,6 +26,10 @@ export const SEL = {
   dateTimeInput: '[data-qa-id="date-picker-wrapper"]',
   /** A colour swatch. Addressable by neither the reader nor the writer. */
   colorPicker: 'button[data-name="color-select"]',
+  /** The footer band of the settings window, where Defaults, Cancel and Ok live. */
+  dialogFooter: 'div[data-name="indicator-properties-dialog"] div[class^="footer-"]',
+  /** The Defaults button in that footer; the dialog-shortcut host is inserted right beside it. */
+  dialogPropertyActions: 'button#property-actions',
   /** The Strategy Tester's bottom panel. Everything the report reader looks for is inside it. */
   reportPanel: '#bottom-area .bottom-widgetbar-content.backtesting',
   /** One control opens and closes the Strategy Tester, so only its state may decide a click. */
