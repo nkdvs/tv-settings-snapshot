@@ -16,7 +16,11 @@ function requiredIds(source) {
 }
 
 function declaredIds(html) {
-  const body = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '')
+  // Inline SVG paint ids (gradients, filters) are referenced inside the svg itself, not by the panel.
+  const body = html
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, '')
   return [...body.matchAll(/\bid="([^"]+)"/g)].map(match => match[1])
 }
 

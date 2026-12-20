@@ -964,10 +964,14 @@ function ctaButtons(): ReadonlyArray<readonly [HTMLButtonElement, CtaIntent]> {
 }
 
 /**
- * A CTA click only opens the mailing form and seeds the kick-start draft in the message box.
- * The user edits the draft and decides what actually gets sent.
+ * A CTA click opens the mailing form and seeds the kick-start draft in the message box; clicking
+ * the active button again collapses the form. The user edits the draft and decides what gets sent.
  */
 function chooseCta(intent: CtaIntent): void {
+  if (ctaIntent === intent && !el.ctaForm.hidden) {
+    closeCta()
+    return
+  }
   ctaIntent = intent
   if (el.ctaForm.hidden) {
     el.ctaForm.hidden = false

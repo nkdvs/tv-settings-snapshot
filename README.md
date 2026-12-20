@@ -39,11 +39,14 @@ masks it to transparent behind the header, tab bar and first cards.
   **✎** open their card directly under the row they belong to, one at a time. Total P&L and drawdown
   are stored as an amount and a percentage separately; a preset saved before that split is migrated
   on load. A preset takes at most three tags.
-- **Work with nkdvs** (home tab, bottom card) — a customer CTA card. **Customize**, **Request New**
-  and **Feedback** expand a mail form (Your email → Subject → Message) seeded with a kick-start
-  draft for that intent; the draft opens in the mail client addressed to `nksoft.inc@gmail.com`, or
-  the Telegram button opens `@nkdvs`. Client-side spam controls: a honeypot field, a short dwell
-  before sending, a one-a-minute cooldown, email/subject/message validation and hard length caps.
+- **Work with nkdvs** (home tab, bottom card) — a customer CTA card with its own obsidian surface, a
+  flush angled header tab, a stacked gold `</>` mark and a corner-anchored golden flare (it does not
+  reuse the header glow art). **Customize**, **Request New** and **Feedback** expand a mail form
+  (Your email → Subject → Message) seeded with a kick-start draft for that intent; clicking the
+  active button again collapses the form. The draft opens in the mail client addressed to
+  `nksoft.inc@gmail.com`, or the blue Telegram button opens `@nkdvs`. Client-side spam controls: a
+  honeypot field, a short dwell before sending, a one-a-minute cooldown, email/subject/message
+  validation and hard length caps.
 - **Settings** (gear) — capture defaults, default sort and storage backup.
 - **Contact** (envelope) — opens a mail draft to `nksoft.inquiries@gmail.com` with a feedback subject.
 
