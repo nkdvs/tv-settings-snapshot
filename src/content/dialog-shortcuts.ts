@@ -35,7 +35,8 @@ const SHADOW_CSS = `
   display: inline-flex;
   align-items: center;
   position: relative;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   margin-left: 8px;
   font-family: "Segoe UI", -apple-system, Roboto, Arial, sans-serif;
   font-size: 12px;
@@ -45,9 +46,10 @@ const SHADOW_CSS = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   box-sizing: border-box;
-  width: 50px;
-  height: 50px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   margin: 0;
   border-radius: 10px;
@@ -69,14 +71,14 @@ const SHADOW_CSS = `
 }
 .btn:active { transform: translateY(1px); }
 .btn:focus-visible { outline: 2px solid #E5A235; outline-offset: 2px; }
-.btn svg { display: block; width: 22px; height: 22px; pointer-events: none; }
+.btn svg { display: block; width: 18px; height: 18px; pointer-events: none; }
 .badge {
-  position: absolute;
-  right: 0px;
-  bottom: 58px;
   display: none;
+  flex: 0 1 auto;
+  min-width: 0;
   box-sizing: border-box;
-  max-width: 240px;
+  max-width: 150px;
+  margin-left: 8px;
   padding: 5px 10px;
   border-radius: 999px;
   border: 1px solid rgba(52, 211, 153, 0.34);
@@ -89,9 +91,9 @@ const SHADOW_CSS = `
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
-  box-shadow: 0px 6px 18px rgba(0, 0, 0, 0.45);
+  box-shadow: 0px 2px 6px rgba(0, 0, 0, 0.28);
 }
-.badge.is-visible { display: block; }
+.badge.is-visible { display: inline-block; }
 .badge.is-error { border-color: rgba(248, 113, 113, 0.5); background: #1A1114; color: #FCA5A5; }
 .file { display: none; }
 .download { display: none; }
