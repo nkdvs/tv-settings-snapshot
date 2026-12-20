@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>NK618 side panel preview</title>
+  <title>nkdvs side panel preview</title>
   <style>
     :root { color-scheme: dark; font-family: "Segoe UI", Arial, sans-serif; }
     body { margin: 0; padding: 16px; background: #0B0C0E; color: #F3F4F6; }
@@ -22,7 +22,7 @@
 <body>
   <div class="wrap">
     <div>
-      <h1>NK618 panel preview</h1>
+      <h1>nkdvs panel preview</h1>
       <p>Loads the built panel in a resizable frame. Run <code>npm run build</code> first. The header carries the gold glow art plus the Contact and Settings buttons; in preview mode the chart is never connected, so clicking <code>Export CSV</code> raises the in-panel warning instead of disabling the button.</p>
       <div class="widths" id="widths">
         <button type="button" data-width="320">320 px</button>
@@ -32,6 +32,7 @@
       <div class="bar">
         <button data-scenario="import-warn">Tab 1 · Warn on Export</button>
         <button data-scenario="import-open">Tab 1 · After import</button>
+        <button data-scenario="cta">Tab 1 · CTA Form</button>
         <button data-scenario="presets">Tab 2 · Presets</button>
         <button data-scenario="presets-expanded">Tab 2 · Expanded row</button>
         <button data-scenario="results-fallback">Results Tier-3 Fallback</button>
@@ -40,7 +41,7 @@
       </div>
       <div id="status">Waiting for the panel…</div>
     </div>
-    <iframe id="panel" src="../extension/sidepanel/sidepanel.html" title="NK618 side panel"></iframe>
+    <iframe id="panel" src="../extension/sidepanel/sidepanel.html" title="nkdvs side panel"></iframe>
   </div>
 
   <script>
@@ -97,6 +98,7 @@
         },
       },
       'presets': { view: 'presets', chartTab: true, presets, prefs: { theme: 'dark', compactCards: false } },
+      'cta': { view: 'import', chartTab: false, presets, prefs: { theme: 'dark' }, cta: 'customize' },
       'presets-expanded': { view: 'presets', chartTab: true, presets, prefs: { theme: 'dark', compactCards: false }, expanded: ['p-guard'] },
       'results-fallback': {
         view: 'presets', chartTab: true, presets, prefs: { theme: 'dark' },
@@ -123,7 +125,7 @@
 
     function ready() {
       const win = frame.contentWindow
-      return win && win.__nk618Preview ? win : null
+      return win && win.__nkdvsPreview ? win : null
     }
 
     function send(name) {
@@ -133,7 +135,7 @@
         status.textContent = 'The preview API is not ready — run npm run build, then reload this page.'
         return
       }
-      win.__nk618Preview.render(scenarios[name])
+      win.__nkdvsPreview.render(scenarios[name])
       status.textContent = `Scenario: ${name} · frame ${frame.clientWidth}px`
     }
 

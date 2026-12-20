@@ -3,6 +3,8 @@ import { log, setLogPrefix } from '../content/log'
 import {
   ALL_SCRIPTS,
   DEFAULT_PREFS,
+  LEGACY_PREFS_KEY,
+  LEGACY_PRESETS_KEY,
   MAX_TAGS,
   PRESETS_KEY,
   PREFS_KEY,
@@ -29,6 +31,15 @@ import {
   type PresetResults,
   type SortOrder,
 } from '../snapshot/presets'
+import {
+  CTA_REFUSAL_TEXT,
+  CTA_STAMP_KEY,
+  CTA_STARTERS,
+  CTA_TELEGRAM_URL,
+  buildCtaMailto,
+  ctaRefusal,
+  type CtaIntent,
+} from '../snapshot/cta'
 import type {
   Command,
   DiffRow,
@@ -39,7 +50,7 @@ import type {
   WriteSummary,
 } from '../snapshot/messages'
 
-setLogPrefix('[nk618-panel]')
+setLogPrefix('[nkdvs-panel]')
 
 type ViewName = 'import' | 'presets' | 'settings'
 type ToastKind = 'ok' | 'warn' | 'error'
@@ -100,7 +111,19 @@ const el = {
   exportAll: byId<HTMLButtonElement>('export-all'),
   clearPresets: byId<HTMLButtonElement>('clear-presets'),
   packFile: byId<HTMLInputElement>('pack-file'),
+  ctaCustomize: byId<HTMLButtonElement>('cta-customize'),
+  ctaRequest: byId<HTMLButtonElement>('cta-request'),
+  ctaFeedback: byId<HTMLButtonElement>('cta-feedback'),
+  ctaForm: byId<HTMLDivElement>('cta-form'),
+  ctaEmail: byId<HTMLInputElement>('cta-email'),
+  ctaSubject: byId<HTMLInputElement>('cta-subject'),
+  ctaMessage: byId<HTMLTextAreaElement>('cta-message'),
+  ctaTrap: byId<HTMLInputElement>('cta-trap'),
+  ctaSendMail: byId<HTMLButtonElement>('cta-send-mail'),
+  ctaSendTelegram: byId<HTMLButtonElement>('cta-send-telegram'),
 }
+
+/* ---------------------------------------------------------------- customer CTA */
 
 /** The results editor edits every figure the extractor can read. */
 const EDITOR_METRICS: ReadonlyArray<readonly [TesterMetricKey, string]> = [
@@ -158,6 +181,8 @@ let clearTimer: number | undefined
 let clearArmed = false
 let tagDraft: string[] = []
 let filtersOpen = false
+let ctaIntent: CtaIntent | null = null
+let ctaOpenedAt = 0
 const expandedPresets = new Set<string>()
 
 /* ---------------------------------------------------------------- helpers */
@@ -877,7 +902,7 @@ async function applyDiff(): Promise<void> {
 /* ---------------------------------------------------------------- pack & settings */
 
 function exportAll(): void {
-  downloadText('nk618-presets.json', exportPackJson(presets), 'application/json')
+  downloadText('nkdvs-presets.json', exportPackJson(presets), 'application/json')
   showToast(`Exported ${plural(presets.length, 'preset')}.`, 'ok')
 }
 
@@ -919,14 +944,95 @@ function readSettingsControls(): void {
 
 /* ---------------------------------------------------------------- events */
 
-/** The contact button hands the request to the mail client without navigating the panel. */
-function openContact(): void {
+/** Opens an external target without navigating the panel itself. */
+function openExternal(url: string): void {
   const link = document.createElement('a')
-  link.href = 'mailto:nksoft.inquiries@gmail.com?subject=NK618%20Feedback'
+  link.href = url
   link.target = '_blank'
   link.rel = 'noopener noreferrer'
   link.click()
   link.remove()
+}
+
+/** The contact button hands the request to the mail client without navigating the panel. */
+function openContact(): void {
+  openExternal('mailto:nksoft.inquiries@gmail.com?subject=nkdvs%20Feedback')
+}
+
+function ctaButtons(): ReadonlyArray<readonly [HTMLButtonElement, CtaIntent]> {
+  return [[el.ctaCustomize, 'customize'], [el.ctaRequest, 'request'], [el.ctaFeedback, 'feedback']]
+}
+
+/**
+ * A CTA click only opens the mailing form and seeds the kick-start draft in the message box.
+ * The user edits the draft and decides what actually gets sent.
+ */
+function chooseCta(intent: CtaIntent): void {
+  ctaIntent = intent
+  if (el.ctaForm.hidden) {
+    el.ctaForm.hidden = false
+    ctaOpenedAt = Date.now()
+  }
+  for (const [button, value] of ctaButtons()) {
+    button.classList.toggle('is-active', value === intent)
+    button.setAttribute('aria-expanded', 'true')
+  }
+  el.ctaMessage.value = CTA_STARTERS[intent]
+  el.ctaMessage.focus()
+  el.ctaMessage.setSelectionRange(el.ctaMessage.value.length, el.ctaMessage.value.length)
+}
+
+function closeCta(): void {
+  ctaIntent = null
+  el.ctaForm.hidden = true
+  for (const [button] of ctaButtons()) {
+    button.classList.remove('is-active')
+    button.setAttribute('aria-expanded', 'false')
+  }
+}
+
+/** The last send time, used for the cooldown. Storage being unavailable simply disables it. */
+function readCtaStamp(): number {
+  try {
+    return Number(window.localStorage.getItem(CTA_STAMP_KEY) ?? 0) || 0
+  } catch {
+    return 0
+  }
+}
+
+function writeCtaStamp(value: number): void {
+  try {
+    window.localStorage.setItem(CTA_STAMP_KEY, String(value))
+  } catch {
+    // The cooldown is best effort when local storage is unavailable.
+  }
+}
+
+/**
+ * The mail handoff. The draft, the honeypot, the dwell and the cooldown are judged by the shared
+ * rules module; this only routes a ready draft to the mail client and reports why one is not ready.
+ */
+function sendCtaMail(): void {
+  const now = Date.now()
+  const draft = { email: el.ctaEmail.value, subject: el.ctaSubject.value, message: el.ctaMessage.value }
+  const refusal = ctaRefusal(draft, { intent: ctaIntent, trap: el.ctaTrap.value, openedAt: ctaOpenedAt, lastSentAt: readCtaStamp(), now })
+  // A filled honeypot means a bot: the attempt is dropped without telling it anything.
+  if (refusal === 'trap') return
+  if (refusal) {
+    if (refusal === 'email') el.ctaEmail.focus()
+    else if (refusal === 'subject-empty' || refusal === 'subject-long') el.ctaSubject.focus()
+    else if (refusal === 'message-short' || refusal === 'message-long') el.ctaMessage.focus()
+    showToast(CTA_REFUSAL_TEXT[refusal], 'warn')
+    return
+  }
+  openExternal(buildCtaMailto(draft))
+  writeCtaStamp(now)
+  showToast('Opening your mail app — review the draft, then send.', 'ok')
+}
+
+function sendCtaTelegram(): void {
+  openExternal(CTA_TELEGRAM_URL)
+  showToast('Opening Telegram — chat with @nkdvs.', 'ok')
 }
 
 function wire(): void {
@@ -934,6 +1040,11 @@ function wire(): void {
     el.brandLogo.hidden = true
   })
   el.contact.addEventListener('click', openContact)
+  el.ctaCustomize.addEventListener('click', () => chooseCta('customize'))
+  el.ctaRequest.addEventListener('click', () => chooseCta('request'))
+  el.ctaFeedback.addEventListener('click', () => chooseCta('feedback'))
+  el.ctaSendMail.addEventListener('click', sendCtaMail)
+  el.ctaSendTelegram.addEventListener('click', sendCtaTelegram)
   el.gear.addEventListener('click', () => {
     if (view === 'settings') setView(lastTab)
     else {
@@ -1152,13 +1263,14 @@ interface PreviewState {
   toastKind?: ToastKind
   lastImport?: WriteSummary
   expanded?: string[]
+  cta?: CtaIntent
   results?: { presetId?: string | null; banner?: string; metrics?: TesterMetrics; notes?: string }
   diff?: { presetId?: string | null; rows?: DiffRow[] }
 }
 
 declare global {
   interface Window {
-    __nk618Preview?: {
+    __nkdvsPreview?: {
       render: (patch: PreviewState) => void
       show: (view: ViewName) => void
     }
@@ -1176,6 +1288,11 @@ function previewDiff(presetId: string | null, rows: DiffRow[]): void {
 function applyPreview(patch: PreviewState): void {
   activePrompt = null
   promptBanner = ''
+  closeCta()
+  el.ctaEmail.value = ''
+  el.ctaSubject.value = ''
+  el.ctaMessage.value = ''
+  el.ctaTrap.value = ''
   if (patch.prefs) prefs = sanitizePrefs({ ...prefs, ...patch.prefs })
   if (patch.presets) presets = patch.presets
   if (patch.chartTab !== undefined) chartTab = patch.chartTab
@@ -1204,6 +1321,7 @@ function applyPreview(patch: PreviewState): void {
     }
   }
   if (patch.diff) previewDiff(patch.diff.presetId ?? null, patch.diff.rows ?? [])
+  if (patch.cta) chooseCta(patch.cta)
   if (patch.toast) showToast(patch.toast, patch.toastKind ?? 'ok')
 }
 
@@ -1226,9 +1344,21 @@ setView('import')
 if (live) {
   void (async () => {
     try {
-      const stored = await chrome.storage.local.get([PREFS_KEY, PRESETS_KEY])
-      prefs = sanitizePrefs(stored[PREFS_KEY])
-      presets = sanitizePresetStore(stored[PRESETS_KEY]).presets
+      const stored = await chrome.storage.local.get([PREFS_KEY, PRESETS_KEY, LEGACY_PREFS_KEY, LEGACY_PRESETS_KEY])
+      const legacyPrefs = stored[LEGACY_PREFS_KEY]
+      const legacyPresets = stored[LEGACY_PRESETS_KEY]
+      prefs = sanitizePrefs(stored[PREFS_KEY] ?? legacyPrefs)
+      presets = sanitizePresetStore(stored[PRESETS_KEY] ?? legacyPresets).presets
+      // Presets and prefs saved under the old brand's keys move to the new namespace once.
+      if (stored[PRESETS_KEY] === undefined && legacyPresets !== undefined) {
+        await chrome.storage.local.set({ [PRESETS_KEY]: { schema: 1, presets } })
+      }
+      if (stored[PREFS_KEY] === undefined && legacyPrefs !== undefined) {
+        await chrome.storage.local.set({ [PREFS_KEY]: prefs })
+      }
+      if (legacyPresets !== undefined || legacyPrefs !== undefined) {
+        await chrome.storage.local.remove([LEGACY_PRESETS_KEY, LEGACY_PREFS_KEY])
+      }
     } catch (err) {
       log.warn('panel: local storage could not be read', err)
     }
@@ -1237,5 +1367,5 @@ if (live) {
     renderAll()
   })()
 } else {
-  window.__nk618Preview = { render: applyPreview, show: setView }
+  window.__nkdvsPreview = { render: applyPreview, show: setView }
 }

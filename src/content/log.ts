@@ -1,5 +1,5 @@
 // One logger for the content script, the service worker and the panel. Each entry point names itself.
-let prefix = '[nk618-snapshot]'
+let prefix = '[nkdvs-snapshot]'
 
 export function setLogPrefix(name: string): void {
   prefix = name

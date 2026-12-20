@@ -8,7 +8,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const workspace = await mkdtemp(path.join(tmpdir(), 'nk618-csv-'))
+const workspace = await mkdtemp(path.join(tmpdir(), 'nkdvs-csv-'))
 
 try {
   const outfile = path.join(workspace, 'csv.mjs')

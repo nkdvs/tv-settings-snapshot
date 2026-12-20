@@ -2,8 +2,11 @@ import type { Setting } from '../content/read'
 import { parseMetricValue } from '../content/metric-value'
 import type { DiffRow, TesterMetricKey, TesterMetrics, TesterSource } from './messages'
 
-export const PRESETS_KEY = 'nk618:presets'
-export const PREFS_KEY = 'nk618:prefs'
+export const PRESETS_KEY = 'nkdvs:presets'
+export const PREFS_KEY = 'nkdvs:prefs'
+/** Keys written under the previous brand; read once so saved presets survive the rename. */
+export const LEGACY_PRESETS_KEY = 'nk618:presets'
+export const LEGACY_PREFS_KEY = 'nk618:prefs'
 export const SCHEMA_VERSION = 1
 export const ALL_SCRIPTS = 'All Scripts'
 

@@ -2,17 +2,17 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
-  <title>NK618 — Settings Snapshot</title>
+  <title>nkdvs — Settings Snapshot</title>
   <link rel="stylesheet" href="sidepanel.css" />
 </head>
 <body>
   <div class="shell" id="shell">
     <header class="header">
       <div class="brand">
-        <img id="brand-logo" class="brand-logo" src="../brand/nk-logo.png" alt="NK618" width="55" height="55" />
+        <img id="brand-logo" class="brand-logo" src="../brand/nk-logo.png" alt="nkdvs" width="55" height="55" />
         <span class="brand-divider" aria-hidden="true"></span>
         <div class="brand-text">
-          <div class="brand-name"><span class="brand-nk">NK</span><span class="brand-num">618</span></div>
+          <div class="brand-name"><span class="brand-nk">Trading</span><span class="brand-num">View</span></div>
           <div class="brand-sub">Settings Snapshot</div>
         </div>
       </div>
@@ -79,6 +79,42 @@
             <label class="check-row"><input id="attach-results" type="checkbox" /><span>Attach Strategy Tester results</span></label>
             <p id="attach-help" class="help">Reads headline tester metrics once when saving. Falls back softly to manual entry if TradingView's layout changes.</p>
             <button id="save-preset" class="btn btn-gold btn-block" type="button">Save preset</button>
+          </div>
+        </article>
+
+        <article class="card cta-card">
+          <div class="card-head">
+            <span class="card-icon gold">✦</span>
+            <h2>Work with nkdvs</h2>
+          </div>
+          <div class="card-body">
+            <p class="cta-lead">Like this extension? There's more where that came from!</p>
+            <p class="cta-sub"><strong>Customize</strong> a build or its look, <strong>Request New</strong> for a tool that does not exist yet, or send <strong>Feedback</strong> on what works and what does not.</p>
+            <div class="cta-row">
+              <button id="cta-customize" class="btn btn-gold btn-cta" type="button" aria-controls="cta-form" aria-expanded="false" title="Customize this extension">Customize</button>
+              <button id="cta-request" class="btn btn-blue btn-cta" type="button" aria-controls="cta-form" aria-expanded="false" title="Request a new tool">Request New</button>
+              <button id="cta-feedback" class="btn btn-purple btn-cta" type="button" aria-controls="cta-form" aria-expanded="false" title="Send feedback">Feedback</button>
+            </div>
+            <div id="cta-form" class="cta-form" hidden>
+              <label class="field">Your email
+                <input id="cta-email" type="email" maxlength="120" placeholder="you@example.com" autocomplete="email" />
+              </label>
+              <label class="field">Subject
+                <input id="cta-subject" type="text" maxlength="120" placeholder="What's this about?" />
+              </label>
+              <label class="field">Message
+                <textarea id="cta-message" rows="7" maxlength="2000" placeholder="Tell us what you need..."></textarea>
+              </label>
+              <input id="cta-trap" class="cta-trap" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
+              <div class="cta-send-row">
+                <button id="cta-send-mail" class="btn btn-gold" type="button">Send via Mail</button>
+                <button id="cta-send-telegram" class="btn btn-secondary cta-telegram" type="button" title="Chat with @nkdvs on Telegram">
+                  <svg class="cta-telegram-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 2.2 1.5 7.1l3.9 1.4 1.2 4.3 2.3-2.5 3 2.1 2.3-10.2Z"></path><path d="m5.4 8.5 8.8-6.3"></path></svg>
+                  <span>Telegram @nkdvs</span>
+                </button>
+              </div>
+              <p class="safe-note">Opens your mail app with a draft to nksoft.inc@gmail.com — you review and send it. One message a minute.</p>
+            </div>
           </div>
         </article>
       </section>
@@ -155,7 +191,7 @@
 
     <footer class="footer">
       <span class="foot-dot" aria-hidden="true"></span>
-      <span>NK618 Trading Tools · Local only</span>
+      <span>nkdvs · Local only</span>
       <span id="version"></span>
     </footer>
   </div>

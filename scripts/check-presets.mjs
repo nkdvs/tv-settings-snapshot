@@ -13,7 +13,7 @@ const source = (await readFile(sourcePath, 'utf8')).replaceAll('\r\n', '\n')
 const workspaces = []
 
 async function bundleSource(contents, label) {
-  const dir = await mkdtemp(path.join(tmpdir(), `nk618-${label}-`))
+  const dir = await mkdtemp(path.join(tmpdir(), `nkdvs-${label}-`))
   workspaces.push(dir)
   const result = await build({
     stdin: { contents, resolveDir: path.join(root, 'src/snapshot'), sourcefile: 'presets.ts', loader: 'ts' },
@@ -43,8 +43,10 @@ assert.deepEqual(lib.sanitizePrefs(undefined).theme, 'dark')
 assert.equal(lib.sanitizePrefs({ theme: 'light', compactCards: true, defaultSort: 'name' }).theme, 'light')
 assert.equal(lib.sanitizePrefs({ theme: 'neon', defaultSort: 'bogus' }).theme, 'dark')
 assert.equal(lib.DEFAULT_PREFS.autoAttachResults, false)
-assert.equal(lib.PRESETS_KEY, 'nk618:presets')
-assert.equal(lib.PREFS_KEY, 'nk618:prefs')
+assert.equal(lib.PRESETS_KEY, 'nkdvs:presets')
+assert.equal(lib.PREFS_KEY, 'nkdvs:prefs')
+assert.equal(lib.LEGACY_PRESETS_KEY, 'nk618:presets', 'the previous brand key is read once for migration')
+assert.equal(lib.LEGACY_PREFS_KEY, 'nk618:prefs')
 
 // Create and mutate.
 const alpha = lib.createPreset({ name: ' Alpha ', scriptTitle: 'Investor DCA', settings: base, tags: ['4H', ' 4H ', 'Gold'], notes: '  note  ' }, 1000, 'p-alpha')

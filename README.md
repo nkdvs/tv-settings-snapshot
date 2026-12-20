@@ -1,4 +1,4 @@
-# NK618 — Settings Snapshot
+# nkdvs — Settings Snapshot
 
 A Chrome MV3 side-panel extension for TradingView. It saves the settings shown in an indicator or
 strategy settings window as a CSV snapshot, restores a snapshot into that window, and keeps named
@@ -39,8 +39,16 @@ masks it to transparent behind the header, tab bar and first cards.
   **✎** open their card directly under the row they belong to, one at a time. Total P&L and drawdown
   are stored as an amount and a percentage separately; a preset saved before that split is migrated
   on load. A preset takes at most three tags.
+- **Work with nkdvs** (home tab, bottom card) — a customer CTA card. **Customize**, **Request New**
+  and **Feedback** expand a mail form (Your email → Subject → Message) seeded with a kick-start
+  draft for that intent; the draft opens in the mail client addressed to `nksoft.inc@gmail.com`, or
+  the Telegram button opens `@nkdvs`. Client-side spam controls: a honeypot field, a short dwell
+  before sending, a one-a-minute cooldown, email/subject/message validation and hard length caps.
 - **Settings** (gear) — capture defaults, default sort and storage backup.
 - **Contact** (envelope) — opens a mail draft to `nksoft.inquiries@gmail.com` with a feedback subject.
+
+Presets and preferences saved under the previous brand's storage keys are carried over to the
+`nkdvs` keys once on load, then the legacy keys are removed.
 
 Every action is active by default and reads the chart on click. With no settings window open the
 panel warns in place instead of disabling anything; nothing is polled and nothing is submitted
@@ -53,9 +61,9 @@ npm run typecheck
 npm test
 ```
 
-`verify/fake-sidepanel.html` previews the built panel at 320, 380 and 520 px with seven scenarios,
-including the missing-dialog warning raised by clicking **Export CSV** and the inline Diff / Edit
-cards.
+`verify/fake-sidepanel.html` previews the built panel at 320, 380 and 520 px with eight scenarios,
+including the missing-dialog warning raised by clicking **Export CSV**, the inline Diff / Edit
+cards and the CTA form.
 `verify/fake-tradingview.html` is a fake settings window and report strip for smoke-testing the built
 content script. The strip mirrors the live card markup: the amount and its currency in one span, the
 percentage beside it, and the trades card's `9/17` slash pair.

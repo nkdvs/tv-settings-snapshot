@@ -9,7 +9,7 @@ import { writeSettings } from './write'
 import { changedRows, diffSettings } from '../snapshot/presets'
 import type { Command, DialogStatus, Reply, ReplyErrorCode, WriteSummary } from '../snapshot/messages'
 
-setLogPrefix('[nk618-snapshot]')
+setLogPrefix('[nkdvs-snapshot]')
 
 /** Passive state for the panel: what window is open and how many addressable rows it shows. */
 function dialogStatus(): DialogStatus {
@@ -136,12 +136,12 @@ function fallbackFor(kind: Command['kind']): ReplyErrorCode {
 declare global {
   interface Window {
     /** Set once the content script is live, so a re-injection cannot double up. */
-    __nk618SnapshotLoaded?: boolean
+    __nkdvsSnapshotLoaded?: boolean
   }
 }
 
-if (!window.__nk618SnapshotLoaded) {
-  window.__nk618SnapshotLoaded = true
+if (!window.__nkdvsSnapshotLoaded) {
+  window.__nkdvsSnapshotLoaded = true
   if (!chrome.runtime?.onMessage) {
     log.warn('content: chrome.runtime.onMessage is unavailable, so the panel cannot reach this page')
   } else {

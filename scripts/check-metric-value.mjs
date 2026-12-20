@@ -8,7 +8,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const workspace = await mkdtemp(path.join(tmpdir(), 'nk618-metric-'))
+const workspace = await mkdtemp(path.join(tmpdir(), 'nkdvs-metric-'))
 
 try {
   const outfile = path.join(workspace, 'metric.mjs')

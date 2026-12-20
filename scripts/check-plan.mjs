@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const workspace = await mkdtemp(path.join(tmpdir(), 'nk618-plan-'))
+const workspace = await mkdtemp(path.join(tmpdir(), 'nkdvs-plan-'))
 
 try {
   const outfile = path.join(workspace, 'plan.mjs')

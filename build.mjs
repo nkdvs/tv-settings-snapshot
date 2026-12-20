@@ -1,4 +1,4 @@
-// Builds the NK618 Settings Snapshot side-panel extension into extension/.
+// Builds the nkdvs Settings Snapshot side-panel extension into extension/.
 // One entry point per bundle: the chart content script, the service worker and the side panel.
 import { build, context } from 'esbuild'
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises'

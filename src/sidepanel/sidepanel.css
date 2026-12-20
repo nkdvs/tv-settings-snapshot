@@ -1536,6 +1536,156 @@ img {
   text-align: center;
 }
 
+/* Customer CTA card */
+.cta-lead {
+  margin: 0 0 3px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cta-sub {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.cta-sub strong {
+  color: var(--subtitle);
+  font-weight: 700;
+}
+
+.cta-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.cta-row .btn {
+  height: 30px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+
+.btn-blue {
+  background: rgba(96, 165, 250, 0.13);
+  border-color: rgba(96, 165, 250, 0.36);
+  color: #9DBDF2;
+}
+
+.btn-blue:hover {
+  background: rgba(96, 165, 250, 0.2);
+  border-color: rgba(96, 165, 250, 0.55);
+}
+
+.btn-purple {
+  background: rgba(192, 132, 252, 0.12);
+  border-color: rgba(192, 132, 252, 0.36);
+  color: #C2ABF2;
+}
+
+.btn-purple:hover {
+  background: rgba(192, 132, 252, 0.19);
+  border-color: rgba(192, 132, 252, 0.55);
+}
+
+.btn-cta.is-active {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.btn-gold.btn-cta.is-active {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32), 0 0 10px rgba(229, 162, 53, 0.28);
+}
+
+.btn-blue.btn-cta.is-active {
+  border-color: rgba(96, 165, 250, 0.7);
+}
+
+.btn-purple.btn-cta.is-active {
+  border-color: rgba(192, 132, 252, 0.7);
+}
+
+[data-theme="light"] .btn-blue {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.3);
+  color: #1D4ED8;
+}
+
+[data-theme="light"] .btn-blue:hover {
+  background: rgba(37, 99, 235, 0.14);
+  border-color: rgba(37, 99, 235, 0.45);
+}
+
+[data-theme="light"] .btn-purple {
+  background: rgba(124, 58, 237, 0.08);
+  border-color: rgba(124, 58, 237, 0.3);
+  color: #6D28D9;
+}
+
+[data-theme="light"] .btn-purple:hover {
+  background: rgba(124, 58, 237, 0.14);
+  border-color: rgba(124, 58, 237, 0.45);
+}
+
+.cta-form {
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid var(--card-head-line);
+  min-width: 0;
+}
+
+.cta-form .field textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+/* A honeypot: off the visible canvas and unreachable by keyboard, so only a bot fills it. */
+.cta-trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cta-send-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 0;
+  min-width: 0;
+}
+
+.cta-send-row .btn {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+.cta-telegram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.cta-telegram span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cta-telegram-icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
 /* Settings view */
 #view-settings .card-body > .muted {
   margin: 0 0 8px;
