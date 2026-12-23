@@ -28,6 +28,9 @@ try {
     ['1.234,56', 1234.56],
     ['0,5', 0.5],
     ['-0.00', 0],
+    ['1.2K%', 1200],
+    ['-1.5K', -1500],
+    ['2K', 2000],
   ]
   for (const [text, expected] of accepted) assert.equal(parseMetricValue(text), expected, `"${text}" should parse to ${expected}`)
 

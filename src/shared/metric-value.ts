@@ -11,8 +11,9 @@
 export function parseMetricValue(text: string): number | null {
   // TradingView renders a negative figure with U+2212 MINUS SIGN, not the ASCII hyphen.
   const compact = text.replace(/\s/g, '').replace(/[\u2212\u2013\u2014\uFF0D]/g, '-')
-  if (!/^[+-]?\d+(?:[.,]\d+)*%?$/.test(compact)) return null
-  const cleaned = compact.replace('%', '')
+  const match = /^([+-]?\d+(?:[.,]\d+)*)([KMBT])?%?$/i.exec(compact)
+  if (!match) return null
+  const cleaned = match[1]
   const lastComma = cleaned.lastIndexOf(',')
   const lastDot = cleaned.lastIndexOf('.')
   let normalised = cleaned
@@ -22,7 +23,9 @@ export function parseMetricValue(text: string): number | null {
     const trailing = cleaned.length - lastComma - 1
     normalised = trailing === 1 || trailing === 2 ? cleaned.replace(',', '.') : cleaned.replace(/,/g, '')
   }
-  const value = Number.parseFloat(normalised)
+  const suffix = (match[2] ?? '').toUpperCase()
+  const scale = suffix === 'K' ? 1e3 : suffix === 'M' ? 1e6 : suffix === 'B' ? 1e9 : suffix === 'T' ? 1e12 : 1
+  const value = Number.parseFloat(normalised) * scale
   return Number.isFinite(value) ? value + 0 : null
 }
 

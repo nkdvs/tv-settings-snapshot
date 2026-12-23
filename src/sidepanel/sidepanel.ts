@@ -13,6 +13,7 @@ import {
   PREFS_KEY,
   addPreset,
   appendTags,
+  briefNetClass,
   createPreset,
   deletePreset,
   diffSettings,
@@ -414,16 +415,17 @@ function setFiltersOpen(open: boolean): void {
 }
 
 function briefMetrics(results: PresetResults): string {
-  const netPct = results.metrics.netProfitPct
+  const net = results.metrics.netProfitPct ?? results.metrics.netProfit
   const maxDd = results.metrics.maxDd
   const parts: string[] = []
-  if (netPct) parts.push(`<span class="brief-net">${esc(formatCompactPercent(netPct))}</span>`)
+  if (net) parts.push(`<span class="brief-net ${briefNetClass(net)}">${esc(formatCompactPercent(net))}</span>`)
   if (maxDd) parts.push(`<span class="brief-dd">${esc(formatCompactPercent(maxDd, true))}</span>`)
   return parts.join('<span class="brief-sep" aria-hidden="true">|</span>')
 }
 
 function briefTitle(results: PresetResults): string {
-  return `Net %: ${results.metrics.netProfitPct ?? '—'}\nMax DD %: ${results.metrics.maxDd ?? '—'}`
+  const net = results.metrics.netProfitPct ?? results.metrics.netProfit
+  return `Net %: ${net ?? '—'}\nMax DD %: ${results.metrics.maxDd ?? '—'}`
 }
 
 /** One metric column. The visible figure is compact; the tooltip keeps the exact report text. */

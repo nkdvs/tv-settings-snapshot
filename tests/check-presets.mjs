@@ -197,14 +197,22 @@ assert.equal(lib.formatCompactMetric('+841.53'), '841.53', 'a leading plus is no
 assert.equal(lib.formatCompactMetric(''), '—')
 assert.equal(lib.formatCompactMetric('1,240.50 USD'), '1.2K', 'thousands separators are read, not trusted as text')
 
-// The header capsule compacts percentages but keeps the sign and the percent sign.
+// The header capsule compacts percentages; a drawdown display strips its sign and stays red.
 assert.equal(lib.formatCompactPercent('+26,079.50%'), '+26.1K%')
 assert.equal(lib.formatCompactPercent('+23,032.22%'), '+23.0K%')
 assert.equal(lib.formatCompactPercent('+52.71%'), '+52.71%', 'a percentage under a thousand stays exact')
 assert.equal(lib.formatCompactPercent('-1245.4%'), '-1.2K%')
-assert.equal(lib.formatCompactPercent('52.71%', true), '\u221252.71%', 'a drawdown reads as a loss')
-assert.equal(lib.formatCompactPercent('\u22126.4%', true), '\u22126.4%', 'a signed drawdown keeps its minus')
+assert.equal(lib.formatCompactPercent('25.92%', true), '25.92%', 'an unsigned drawdown stays unsigned')
+assert.equal(lib.formatCompactPercent('-25.92%', true), '25.92%', 'an ASCII-signed drawdown displays as a magnitude')
+assert.equal(lib.formatCompactPercent('\u221225.92%', true), '25.92%', 'a Unicode-minus drawdown displays as a magnitude')
+assert.equal(lib.formatCompactPercent('\u22121245.4%', true), '1.2K%', 'a compacted drawdown keeps no minus sign')
 assert.equal(lib.formatCompactPercent(''), '—')
+assert.equal(lib.briefNetClass('-9.35%'), 'is-neg', 'an ASCII negative net return is red')
+assert.equal(lib.briefNetClass('\u22129.35%'), 'is-neg', 'a Unicode-minus negative net return is red')
+assert.equal(lib.briefNetClass('-1.2K%'), 'is-neg', 'a K-suffixed negative net return is red')
+assert.equal(lib.briefNetClass('+9.35%'), 'is-pos', 'a positive net return is green')
+assert.equal(lib.briefNetClass('0.00%'), 'is-neutral', 'a zero net return is neutral')
+assert.equal(lib.briefNetClass('N/A'), 'is-neutral', 'an unparseable net return is neutral')
 
 // The drawdown keeps its percentage for the pill and its amount for the widened well column.
 const drawdown = lib.createPreset({

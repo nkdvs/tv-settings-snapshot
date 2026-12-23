@@ -1161,7 +1161,19 @@ img {
 }
 
 .brief-net {
+  color: var(--muted);
+}
+
+.brief-net.is-pos {
   color: var(--positive);
+}
+
+.brief-net.is-neg {
+  color: var(--danger);
+}
+
+.brief-net.is-neutral {
+  color: var(--muted);
 }
 
 .brief-dd {

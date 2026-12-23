@@ -191,16 +191,24 @@ export function formatCompactMetric(raw: string): string {
   return `${value < 0 ? '-' : ''}${thousands.toFixed(1)}K`
 }
 
+/** CSS class suffix for a net-return figure in the compact preset header capsule. */
+export function briefNetClass(raw: string | undefined): 'is-neg' | 'is-pos' | 'is-neutral' {
+  const value = raw ? parseMetricValue(raw) : null
+  if (value === null || value === 0) return 'is-neutral'
+  return value < 0 ? 'is-neg' : 'is-pos'
+}
+
 /**
  * A percentage for the header capsule: thousands compacted, the sign and the percent sign kept.
- * `forceNegative` is for a drawdown, which reads as a loss even when the report printed it unsigned.
+ * `stripSign` is for Max Drawdown, which is displayed as a magnitude and coloured separately, so
+ * both signed and unsigned saved strings render without a leading minus.
  */
-export function formatCompactPercent(raw: string, forceNegative = false): string {
+export function formatCompactPercent(raw: string, stripSign = false): string {
   const text = String(raw).trim()
   if (!text) return '—'
   const rawSign = /^[-−]/.test(text) ? text[0] : /^\+/.test(text) ? '+' : ''
   const body = text.replace(/^[+\-−]/, '').trim()
-  const sign = forceNegative ? '−' : rawSign === '-' || rawSign === '−' ? rawSign : '+'
+  const sign = stripSign ? '' : rawSign === '-' || rawSign === '−' ? rawSign : '+'
   const value = parseMetricValue(text)
   if (value === null) return `${sign}${body}`
   const magnitude = Math.abs(value)
