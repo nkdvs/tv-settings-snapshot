@@ -1,5 +1,5 @@
 /**
- * Preview harness state and window wiring for `verify/fake-sidepanel.html`.
+ * Preview harness state and window wiring for `tests/harness/fake-sidepanel.html`.
  *
  * This module is only reachable when the compile-time `__NKDVS_PREVIEW__` define is `true`
  * (`npm run build:verify`). Production builds define it as `false`, so esbuild's dead-code

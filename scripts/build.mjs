@@ -1,13 +1,13 @@
 // Builds the NK - Settings Snapshot for TradingView side-panel extension into extension/.
 // One entry point per bundle: the chart content script, the service worker and the side panel.
-// Pass --preview (npm run build:verify) to enable the verify/ preview harness in the panel bundle.
+// Pass --preview (npm run build:verify) to enable the preview harness in the panel bundle.
 import { build, context } from 'esbuild'
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const root = path.dirname(fileURLToPath(import.meta.url))
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = path.join(root, 'extension')
 const brandDir = path.join(root, 'public/brand')
 const iconSizes = [16, 32, 48, 128]
@@ -214,14 +214,14 @@ if (watching) {
   await ctx.watch()
   console.log(
     preview
-      ? 'Watching src/ with the preview harness enabled for verify/. Do not package this build.'
+      ? 'Watching src/ with the preview harness enabled for tests/harness/. Do not package this build.'
       : 'Watching src/. Reload the extension and the chart page after a rebuild.',
   )
 } else {
   await build(buildOptions)
   console.log(
     preview
-      ? 'Built extension/ with the preview harness for verify/ (not for release or packaging).'
+      ? 'Built extension/ with the preview harness for tests/harness/ (not for release or packaging).'
       : 'Built extension/. Load that folder in Chrome via Load unpacked.',
   )
 }

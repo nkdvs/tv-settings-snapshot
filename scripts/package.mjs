@@ -1,6 +1,6 @@
 // Packages the built extension/ folder as a Chrome Web Store / GitHub Release zip.
 // Zero dependencies and cross-platform: uses `zip` on Unix/macOS and PowerShell Compress-Archive
-// on Windows. Refuses to package a verify/preview build or an unbuilt tree.
+// on Windows. Refuses to package a preview-harness build or an unbuilt tree.
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { mkdir, rm } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
@@ -27,7 +27,7 @@ if (!version) fail('extension/manifest.json has no version.')
 const panel = readFileSync(panelPath, 'utf8')
 if (panel.includes('__nkdvsPreview')) {
   fail(
-    'extension/ was built with the verify/preview harness (`npm run build:verify`). ' +
+    'extension/ was built with the preview harness (`npm run build:verify`). ' +
       'Run `npm run build` to produce the production bundle, then package again.',
   )
 }

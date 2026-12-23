@@ -35,7 +35,8 @@ Initial public release.
 - **License & community files** — GPL-3.0-or-later, privacy, security, contributing, changelog,
   CI/release workflows, issue and PR templates.
 - **Production polish** — footer now reads `© 2026 NK · GPL-3.0-or-later · Local only` with a
-  link to the project license, plus real verify-harness screenshots and a store-listing checklist.
+  link to the project license, plus crisp high-DPI README screenshots and an end-user-focused
+  README with separate developer documentation.
 
 ### Changed
 

@@ -94,7 +94,7 @@ window.__setDialogShortcuts = enabled => {
   window.__storageListeners.forEach(listener => listener({ dialogShortcutsEnabled: { newValue: enabled } }, 'local'))
 }
 const script = document.createElement('script')
-script.src = '../extension/content.js'
+script.src = '../../extension/content.js'
 document.body.appendChild(script)
 window.__send = command => new Promise(resolve => window.__listener(command, {}, resolve))
 window.__openDialog = () => document.getElementById('open-settings').click()
