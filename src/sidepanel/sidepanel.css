@@ -1117,6 +1117,8 @@ img {
 .preset-title {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1139,10 +1141,11 @@ img {
 .preset-brief {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 3px 10px;
+  gap: 5px;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  max-width: none;
+  padding: 2px 8px;
   border: 1px solid #303542;
   border-radius: 999px;
   background: rgba(16, 18, 22, 0.75);
@@ -1150,8 +1153,6 @@ img {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 [data-theme="light"] .preset-brief {
@@ -1267,7 +1268,7 @@ img {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   margin: 10px 0 0;
-  padding: 10px 12px;
+  padding: 10px 8px;
   background: var(--input-bg);
   border: 1px solid var(--card-line);
   border-radius: 10px;
@@ -1276,7 +1277,7 @@ img {
 
 .metric {
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 7px;
   border-right: 1px solid var(--well-line);
 }
 
@@ -1303,7 +1304,7 @@ img {
   display: block;
   margin-top: 3px;
   color: var(--ink);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
