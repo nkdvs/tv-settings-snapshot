@@ -1,6 +1,6 @@
 import { ensureVisible, isSameValue, pointerClick, readText, selectOptionByText, setInputValue } from './dom'
 import { planRows } from './plan'
-import type { Setting, SnapshotValue } from './read'
+import type { Setting, SnapshotValue } from '../shared/types'
 import { collectRows, SEL, type SettingsRow } from './selectors'
 
 /** How many rows were written, and the titles the window had no row left for. */

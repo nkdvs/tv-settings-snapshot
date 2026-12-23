@@ -12,7 +12,7 @@ export const log = {
   error: (...args: unknown[]): void => console.error(prefix, ...args),
 }
 
-export type FixableCode = 'no-dialog' | 'no-inputs' | 'bad-file' | 'title-mismatch'
+export type FixableCode = 'no-dialog' | 'no-inputs' | 'bad-file' | 'title-mismatch' | 'drift'
 
 /** An expected obstacle the user can clear: no settings window, no Inputs tab, a wrong file. */
 export class UserFixableError extends Error {

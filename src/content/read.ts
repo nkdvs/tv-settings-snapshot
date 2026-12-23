@@ -1,14 +1,8 @@
 import { readText } from './dom'
 import { collectRows, SEL } from './selectors'
+import type { Setting, SnapshotValue } from '../shared/types'
 
-/** A value exactly as the settings window presents it. */
-export type SnapshotValue = string | number | boolean
-
-/** One settings row: the title TradingView shows, and the value beside it. */
-export interface Setting {
-  label: string
-  value: SnapshotValue
-}
+export type { Setting, SnapshotValue } from '../shared/types'
 
 /** How the window presents a setting. */
 export type SettingKind = 'number' | 'boolean' | 'choice' | 'date' | 'text'

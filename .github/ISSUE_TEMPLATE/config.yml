@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Custom builds & direct help (Telegram)
+    url: https://t.me/nkdvs
+    about: Ask about custom builds, white-label customization, or a new tool request.
+  - name: Security vulnerability
+    url: https://github.com/nkdvs/tv-settings-snapshot/security/advisories
+    about: Report vulnerabilities privately through GitHub Security Advisories.

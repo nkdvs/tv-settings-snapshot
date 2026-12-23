@@ -1,6 +1,13 @@
-import type { Setting } from '../content/read'
-import { parseMetricValue } from '../content/metric-value'
-import type { DiffRow, TesterMetricKey, TesterMetrics, TesterSource } from './messages'
+import type { Setting } from '../shared/types'
+import { parseMetricValue } from '../shared/metric-value'
+import type { DiffRow, TesterMetricKey, TesterMetrics, TesterSource } from '../shared/messages'
+import {
+  MAX_DD_ALIASES,
+  PASTE_WIN_RATE_ALIASES,
+  PNL_ALIASES,
+  PROFIT_FACTOR_ALIASES,
+  TRADES_ALIASES,
+} from '../shared/metric-aliases'
 
 export const PRESETS_KEY = 'nkdvs:presets'
 export const PREFS_KEY = 'nkdvs:prefs'
@@ -40,6 +47,8 @@ export interface PresetStore {
 }
 
 export interface Prefs {
+  // `theme` and `compactCards` are still read, sanitised and applied to the document, but have had
+  // no UI toggle since 8f53cce removed the Appearance settings. Unset installs keep the defaults.
   theme: 'dark' | 'light'
   compactCards: boolean
   autoAttachResults: boolean
@@ -327,6 +336,14 @@ export function exportPackJson(presets: readonly Preset[], now = Date.now()): st
   return JSON.stringify({ schema: SCHEMA_VERSION, exportedAt: new Date(now).toISOString(), presets }, null, 2)
 }
 
+/** A date-stamped backup filename, using the local calendar date. */
+export function exportPackFileName(now = new Date()): string {
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `preset-backup-${year}-${month}-${day}.json`
+}
+
 export function sanitizePresetStore(value: unknown): PresetStore {
   const source = typeof value === 'object' && value !== null ? (value as { presets?: unknown }) : {}
   const list = Array.isArray(source.presets) ? source.presets : []
@@ -443,18 +460,16 @@ export function parseQuickPasteResults(text: string): TesterMetrics {
   return metrics
 }
 
-const PNL_ALIAS = ['total p&l', 'total pnl', 'net profit', 'net p&l', 'net pnl'] as const
-
 /** A label can name these directly. The amounts beside a percentage are read with their label. */
 type PasteKey = Exclude<TesterMetricKey, 'maxDdAmount'>
 
 const ALIASES: Record<PasteKey, readonly string[]> = {
-  netProfit: PNL_ALIAS,
-  netProfitPct: PNL_ALIAS,
-  maxDd: ['max equity drawdown', 'max drawdown'],
-  winRate: ['percent profitable', 'win rate', 'profitable trades'],
-  profitFactor: ['profit factor'],
-  trades: ['total trades', 'total closed trades', 'profitable trades'],
+  netProfit: PNL_ALIASES,
+  netProfitPct: PNL_ALIASES,
+  maxDd: MAX_DD_ALIASES,
+  winRate: PASTE_WIN_RATE_ALIASES,
+  profitFactor: PROFIT_FACTOR_ALIASES,
+  trades: TRADES_ALIASES,
 }
 
 /** A slash pair inside a segment, as in "Profitable trades 46/95". */

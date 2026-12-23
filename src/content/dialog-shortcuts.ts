@@ -7,7 +7,7 @@
  * beside the Defaults button inside the footer — no TradingView button is moved or replaced, no
  * stylesheet is injected into document.head or document.body, and OK is never pressed.
  */
-import { parseCsv, snapshotFileName, toCsv } from './csv'
+import { parseCsv, snapshotFileName, toCsv } from '../shared/csv'
 import { log } from './log'
 import { readSettings } from './read'
 import { SEL } from './selectors'
@@ -27,7 +27,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg'
 
 /**
  * Shadow styles. Every length is an explicit px value: the host page's root font-size cannot
- * distort the 50 px buttons. Gold on obsidian is readable on a dark dialog; the
+ * distort the 28×28 px buttons. Gold on obsidian is readable on a dark dialog; the
  * `:host-context(html.theme-light)` block lightens the surface for a light dialog.
  */
 const SHADOW_CSS = `

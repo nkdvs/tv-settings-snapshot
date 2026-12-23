@@ -1,4 +1,6 @@
-/* NK Obsidian Dark is the default. Warm Light is selected with data-theme="light" on <html>. */
+/* NK Obsidian Dark is the default. Warm Light is selected with data-theme="light" on <html>.
+   Note: `theme` and `compactCards` preferences have had no UI toggle since 8f53cce removed the
+   Appearance settings; these light-theme and compact rules remain for stored preferences/previews. */
 :root {
   --surface: #0B0C0E;
   --header-bg: #111317;
@@ -127,7 +129,7 @@ img {
   left: 0;
   right: 0;
   height: 210px;
-  background-image: url('../brand/header-bg-glow.png');
+  background-image: url('../brand/header-bg-glow.webp');
   background-size: cover;
   background-position: right top;
   background-repeat: no-repeat;
@@ -1849,7 +1851,12 @@ img {
   font-size: 11.5px;
 }
 
+.cta-copy-draft {
+  color: var(--ink);
+}
+
 .cta-telegram {
+  grid-column: 1 / -1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1999,6 +2006,28 @@ img {
   border-radius: 50%;
   background: var(--accent);
   flex: none;
+}
+
+.footer-copy {
+  flex: 0 1 auto;
+}
+
+.footer-license {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
+.footer-license:hover {
+  color: var(--accent);
+  text-decoration-style: solid;
+}
+
+.footer-license:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 .footer #version {

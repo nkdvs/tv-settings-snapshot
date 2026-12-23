@@ -12,7 +12,7 @@ const workspace = await mkdtemp(path.join(tmpdir(), 'nkdvs-metric-'))
 
 try {
   const outfile = path.join(workspace, 'metric.mjs')
-  await build({ entryPoints: [path.join(root, 'src/content/metric-value.ts')], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'warning' })
+  await build({ entryPoints: [path.join(root, 'src/shared/metric-value.ts')], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'warning' })
   const { parseMetricValue, parseRatio } = await import(pathToFileURL(outfile).href)
 
   const accepted = [

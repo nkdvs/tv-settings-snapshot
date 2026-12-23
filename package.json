@@ -1,14 +1,36 @@
 {
-  "name": "nkdvs-settings-snapshot",
+  "name": "nkdvs-tv-settings-snapshot",
   "version": "1.0.0",
   "private": true,
-  "description": "nkdvs Settings Snapshot — a two-tab Chrome side panel for saving, comparing, and exporting/importing TradingView indicator and strategy settings.",
+  "description": "NK - Settings Snapshot For Tradingview — a two-tab Chrome side panel for saving, comparing, and exporting/importing TradingView indicator and strategy settings.",
+  "license": "GPL-3.0-or-later",
+  "author": "nkdvs",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nkdvs/tv-settings-snapshot.git"
+  },
+  "homepage": "https://github.com/nkdvs/tv-settings-snapshot#readme",
+  "bugs": {
+    "url": "https://github.com/nkdvs/tv-settings-snapshot/issues"
+  },
+  "keywords": [
+    "chrome-extension",
+    "mv3",
+    "tradingview",
+    "presets",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "node build.mjs",
+    "build:verify": "node build.mjs --preview",
     "watch": "node build.mjs --watch",
-    "test": "node scripts/check-csv.mjs && node scripts/check-plan.mjs && node scripts/check-metric-value.mjs && node scripts/check-presets.mjs && node scripts/check-cta.mjs && node scripts/check-panel-ids.mjs && node scripts/check-clue-based-waits.mjs && node scripts/check-isolation.mjs"
+    "test": "node scripts/check-csv.mjs && node scripts/check-plan.mjs && node scripts/check-metric-value.mjs && node scripts/check-presets.mjs && node scripts/check-cta.mjs && node scripts/check-panel-ids.mjs && node scripts/check-clue-based-waits.mjs && node scripts/check-isolation.mjs",
+    "package": "node scripts/package.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.5",

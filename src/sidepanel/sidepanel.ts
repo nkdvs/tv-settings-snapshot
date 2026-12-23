@@ -1,5 +1,6 @@
-import { downloadText, fileBaseName, pickTextFile, toCsv } from '../content/csv'
+import { downloadText, fileBaseName, pickTextFile, toCsv } from '../shared/csv'
 import { log, setLogPrefix } from '../content/log'
+import { installPreview } from './preview'
 import {
   ALL_SCRIPTS,
   DEFAULT_DIALOG_SHORTCUTS_ENABLED,
@@ -15,6 +16,7 @@ import {
   createPreset,
   deletePreset,
   diffSettings,
+  exportPackFileName,
   exportPackJson,
   filterAndSortPresets,
   formatCompactMetric,
@@ -35,10 +37,12 @@ import {
   type SortOrder,
 } from '../snapshot/presets'
 import {
+  CTA_GITHUB_URL,
   CTA_REFUSAL_TEXT,
   CTA_STAMP_KEY,
   CTA_STARTERS,
   CTA_TELEGRAM_URL,
+  buildCtaClipboard,
   buildCtaMailto,
   ctaRefusal,
   type CtaIntent,
@@ -51,7 +55,7 @@ import type {
   TesterMetricKey,
   TesterMetrics,
   WriteSummary,
-} from '../snapshot/messages'
+} from '../shared/messages'
 
 setLogPrefix('[nkdvs-panel]')
 
@@ -124,6 +128,7 @@ const el = {
   ctaMessage: byId<HTMLTextAreaElement>('cta-message'),
   ctaTrap: byId<HTMLInputElement>('cta-trap'),
   ctaSendMail: byId<HTMLButtonElement>('cta-send-mail'),
+  ctaCopyDraft: byId<HTMLButtonElement>('cta-copy-draft'),
   ctaSendTelegram: byId<HTMLButtonElement>('cta-send-telegram'),
 }
 
@@ -339,6 +344,8 @@ function setView(next: ViewName): void {
   if (next === 'settings') syncSettingsControls()
 }
 
+// `theme` and `compactCards` have no UI toggle since 8f53cce removed the Appearance settings;
+// the CSS still honours both attributes if a stored preference or preview supplies them.
 function applyPrefs(): void {
   document.documentElement.dataset.theme = prefs.theme
   el.shell.dataset.compact = String(prefs.compactCards)
@@ -908,7 +915,7 @@ async function applyDiff(): Promise<void> {
 /* ---------------------------------------------------------------- pack & settings */
 
 function exportAll(): void {
-  downloadText('nkdvs-presets.json', exportPackJson(presets), 'application/json')
+  downloadText(exportPackFileName(), exportPackJson(presets), 'application/json')
   showToast(`Exported ${plural(presets.length, 'preset')}.`, 'ok')
 }
 
@@ -976,9 +983,9 @@ function openExternal(url: string): void {
   link.remove()
 }
 
-/** The GitHub button opens the nkdvs repository without navigating the panel. */
+/** The GitHub button opens the nkdvs profile without navigating the panel. */
 function openGitHub(): void {
-  openExternal('https://github.com/nkdvs')
+  openExternal(CTA_GITHUB_URL)
 }
 
 function ctaButtons(): ReadonlyArray<readonly [HTMLButtonElement, CtaIntent]> {
@@ -1061,6 +1068,18 @@ function sendCtaTelegram(): void {
   showToast('Opening Telegram — chat with @nkdvs.', 'ok')
 }
 
+async function copyCtaDraft(): Promise<void> {
+  const draft = { email: el.ctaEmail.value, subject: el.ctaSubject.value, message: el.ctaMessage.value }
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('The Clipboard API is unavailable.')
+    await navigator.clipboard.writeText(buildCtaClipboard(draft))
+    showToast('Copied to clipboard', 'ok')
+  } catch (err) {
+    log.warn('panel: the CTA draft could not be copied', err)
+    showToast('Could not copy automatically — select the draft and copy it manually.', 'warn')
+  }
+}
+
 function wire(): void {
   el.brandLogo.addEventListener('error', () => {
     el.brandLogo.hidden = true
@@ -1070,6 +1089,7 @@ function wire(): void {
   el.ctaRequest.addEventListener('click', () => chooseCta('request'))
   el.ctaFeedback.addEventListener('click', () => chooseCta('feedback'))
   el.ctaSendMail.addEventListener('click', sendCtaMail)
+  el.ctaCopyDraft.addEventListener('click', () => void copyCtaDraft())
   el.ctaSendTelegram.addEventListener('click', sendCtaTelegram)
   el.gear.addEventListener('click', () => {
     if (view === 'settings') setView(lastTab)
@@ -1279,81 +1299,6 @@ function startRename(card: HTMLElement, preset: Preset): void {
   input.select()
 }
 
-/* ---------------------------------------------------------------- preview harness */
-
-interface PreviewState {
-  view?: ViewName
-  chartTab?: boolean
-  presets?: Preset[]
-  prefs?: Partial<Prefs>
-  dialogShortcuts?: boolean
-  toast?: string
-  toastKind?: ToastKind
-  lastImport?: WriteSummary
-  expanded?: string[]
-  cta?: CtaIntent
-  results?: { presetId?: string | null; banner?: string; metrics?: TesterMetrics; notes?: string }
-  diff?: { presetId?: string | null; rows?: DiffRow[] }
-}
-
-declare global {
-  interface Window {
-    __nkdvsPreview?: {
-      render: (patch: PreviewState) => void
-      show: (view: ViewName) => void
-    }
-  }
-}
-
-function previewDiff(presetId: string | null, rows: DiffRow[]): void {
-  diffRequestSeq += 1
-  activePrompt = presetId ? { presetId, kind: 'diff' } : null
-  promptBanner = ''
-  renderPresets()
-  if (activePrompt) renderDiffRows(rows)
-}
-
-function applyPreview(patch: PreviewState): void {
-  activePrompt = null
-  promptBanner = ''
-  closeCta()
-  el.ctaEmail.value = ''
-  el.ctaSubject.value = ''
-  el.ctaMessage.value = ''
-  el.ctaTrap.value = ''
-  if (patch.prefs) prefs = sanitizePrefs({ ...prefs, ...patch.prefs })
-  if (patch.dialogShortcuts !== undefined) dialogShortcutsEnabled = sanitizeDialogShortcuts(patch.dialogShortcuts)
-  if (patch.presets) presets = patch.presets
-  if (patch.chartTab !== undefined) chartTab = patch.chartTab
-  expandedPresets.clear()
-  for (const id of patch.expanded ?? []) expandedPresets.add(id)
-  applyPrefs()
-  syncSettingsControls()
-  renderAll()
-  if (patch.view) setView(patch.view)
-  if (patch.lastImport) showImportDiff(patch.lastImport)
-  if (patch.results) {
-    const preset = findPreset(patch.results.presetId ?? undefined) ?? null
-    if (preset) {
-      activePrompt = { presetId: preset.id, kind: 'edit' }
-      promptBanner = patch.results.banner ?? ''
-      renderPresets()
-      const card = promptCard('edit')
-      if (card && patch.results.metrics) {
-        for (const [key] of EDITOR_METRICS) {
-          const input = promptField<HTMLInputElement>(card, `[data-kpi="${key}"]`)
-          if (input) input.value = patch.results.metrics[key] ?? ''
-        }
-      }
-      const notes = card ? promptField<HTMLTextAreaElement>(card, '.prompt-notes') : null
-      if (notes && patch.results.notes !== undefined) notes.value = patch.results.notes
-    }
-  }
-  if (patch.diff) previewDiff(patch.diff.presetId ?? null, patch.diff.rows ?? [])
-  if (patch.cta) chooseCta(patch.cta)
-  if (patch.toast) showToast(patch.toast, patch.toastKind ?? 'ok')
-}
-
 /* ---------------------------------------------------------------- boot */
 
 function renderVersion(): void {
@@ -1397,5 +1342,63 @@ if (live) {
     renderAll()
   })()
 } else {
-  window.__nkdvsPreview = { render: applyPreview, show: setView }
+  if (__NKDVS_PREVIEW__) installPreview({
+    clearPrompts: () => {
+      activePrompt = null
+      promptBanner = ''
+    },
+    resetCta: () => {
+      closeCta()
+      el.ctaEmail.value = ''
+      el.ctaSubject.value = ''
+      el.ctaMessage.value = ''
+      el.ctaTrap.value = ''
+    },
+    updatePrefs: patch => {
+      prefs = sanitizePrefs({ ...prefs, ...patch })
+    },
+    setDialogShortcuts: enabled => {
+      dialogShortcutsEnabled = sanitizeDialogShortcuts(enabled)
+    },
+    setPresets: next => {
+      presets = next
+    },
+    setChartTab: value => {
+      chartTab = value
+    },
+    setExpanded: ids => {
+      expandedPresets.clear()
+      for (const id of ids) expandedPresets.add(id)
+    },
+    applyPrefs,
+    syncSettingsControls,
+    renderAll,
+    show: setView,
+    showImportDiff,
+    openResults: (presetId, banner, metrics, notes) => {
+      const preset = findPreset(presetId ?? undefined) ?? null
+      if (!preset) return
+      activePrompt = { presetId: preset.id, kind: 'edit' }
+      promptBanner = banner ?? ''
+      renderPresets()
+      const card = promptCard('edit')
+      if (card && metrics) {
+        for (const [key] of EDITOR_METRICS) {
+          const field = promptField<HTMLInputElement>(card, `[data-kpi="${key}"]`)
+          if (field) field.value = metrics[key] ?? ''
+        }
+      }
+      const notesField = card ? promptField<HTMLTextAreaElement>(card, '.prompt-notes') : null
+      if (notesField && notes !== undefined) notesField.value = notes
+    },
+    previewDiff: (presetId, rows) => {
+      diffRequestSeq += 1
+      activePrompt = presetId ? { presetId, kind: 'diff' } : null
+      promptBanner = ''
+      renderPresets()
+      if (activePrompt) renderDiffRows(rows)
+    },
+    chooseCta,
+    showToast,
+  })
 }

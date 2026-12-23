@@ -29,6 +29,8 @@ async function bundle(entry) {
     format: 'iife',
     target: ['chrome110'],
     platform: 'browser',
+    define: { __NKDVS_PREVIEW__: 'false' },
+    minifySyntax: true,
     write: false,
     logLevel: 'warning',
   })

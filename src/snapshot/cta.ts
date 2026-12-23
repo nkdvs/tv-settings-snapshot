@@ -5,6 +5,7 @@ export type CtaIntent = 'customize' | 'request' | 'feedback'
 
 export const CTA_INBOX = 'nksoft.inc@gmail.com'
 export const CTA_TELEGRAM_URL = 'https://t.me/nkdvs'
+export const CTA_GITHUB_URL = 'https://github.com/nkdvs'
 export const CTA_STAMP_KEY = 'nkdvs:cta:sent'
 /** At most one message a minute, and only after the form has been open a beat. */
 export const CTA_COOLDOWN_MS = 60_000
@@ -87,4 +88,14 @@ export function buildCtaMailto(draft: CtaDraft): string {
   const body = `${draft.message.trim()}\n\nReply to: ${draft.email.trim()}`
   const subject = tidySubject(draft.subject)
   return `mailto:${CTA_INBOX}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
+
+/** A draft as plain clipboard text, for users without a configured mail client. */
+export function buildCtaClipboard(draft: CtaDraft): string {
+  const subject = tidySubject(draft.subject)
+  const message = draft.message.trim()
+  const reply = draft.email.trim()
+  const lines = [`To: ${CTA_INBOX}`, `Subject: ${subject}`, '', message]
+  if (reply) lines.push('', `Reply to: ${reply}`)
+  return lines.join('\n')
 }

@@ -1,3 +1,12 @@
 node_modules/
 extension/
 *.log
+.env*
+.DS_Store
+Thumbs.db
+*.zip
+dist/
+coverage/
+.vscode/
+.idea/
+*.psd

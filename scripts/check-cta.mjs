@@ -17,6 +17,7 @@ try {
 
   assert.equal(cta.CTA_INBOX, 'nksoft.inc@gmail.com')
   assert.equal(cta.CTA_TELEGRAM_URL, 'https://t.me/nkdvs')
+  assert.equal(cta.CTA_GITHUB_URL, 'https://github.com/nkdvs')
   assert.equal(cta.CTA_STAMP_KEY, 'nkdvs:cta:sent')
 
   // A CTA click only seeds the message box; each intent gets its own draft.
@@ -63,7 +64,13 @@ try {
   assert.ok(body.startsWith('Hello\nthere'), 'the message is the body')
   assert.ok(body.endsWith('Reply to: trader@example.com'), 'the reply address travels with the draft')
 
-  console.log('CTA rules: three starters, honeypot/dwell/cooldown/length refusals and the mailto draft all hold')
+  // Clipboard fallback carries the recipient, flattened subject, message and reply address.
+  const clipboard = cta.buildCtaClipboard({ email: 'trader@example.com', subject: ' Customize\nnow ', message: 'Hello\nthere' })
+  assert.ok(clipboard.startsWith('To: nksoft.inc@gmail.com\nSubject: Customize now\n\nHello\nthere'), 'clipboard text names recipient, subject and body')
+  assert.ok(clipboard.endsWith('Reply to: trader@example.com'), 'clipboard text keeps the reply address')
+  assert.equal(cta.buildCtaClipboard({ email: '', subject: 'Hi', message: 'Hello' }), 'To: nksoft.inc@gmail.com\nSubject: Hi\n\nHello', 'an empty reply address adds no Reply to line')
+
+  console.log('CTA rules: three starters, honeypot/dwell/cooldown/length refusals, mailto draft and clipboard fallback all hold')
 } finally {
   await rm(workspace, { recursive: true, force: true })
 }

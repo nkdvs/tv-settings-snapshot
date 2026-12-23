@@ -2,7 +2,7 @@ import { pointerClick, sleep } from './dom'
 import { log } from './log'
 import { cellsIn, cellsInElement, type MetricCell } from './metrics-reader'
 import { SEL } from './selectors'
-import type { TesterMetricKey, TesterMetrics, TesterSummary } from '../snapshot/messages'
+import type { TesterMetricKey, TesterMetrics, TesterSummary } from '../shared/messages'
 import { metricsForCell } from './tester-rules'
 
 /** A currency or symbol printed beside an amount, never part of the amount itself. */

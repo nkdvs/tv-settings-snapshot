@@ -143,6 +143,7 @@ assert.deepEqual(lib.scriptNames(library), ['Investor DCA', 'Momentum'])
 
 // Pack round trip, collision handling and validation.
 const pack = lib.exportPackJson(library, 1000)
+assert.equal(lib.exportPackFileName(new Date(2026, 11, 21)), 'preset-backup-2026-12-21.json', 'the backup file is named with the local date')
 const decoded = JSON.parse(pack)
 assert.equal(decoded.schema, 1)
 assert.equal(decoded.presets.length, 3)
@@ -241,7 +242,10 @@ const mutatedRows = mutatedDiff.diffSettings(base, target)
 assert.equal(mutatedRows.filter(row => row.changed).length, 0, 'probe 1 was not caught by the diff assertion')
 
 // Mutation probe 2: drop every quick-paste result. The real assertion above must catch it.
-const pasteMutation = source.replace('  return metrics\n}\n\nconst PNL_ALIAS', '  return {}\n}\n\nconst PNL_ALIAS')
+const pasteMutation = source.replace(
+  '  return metrics\n}\n\n/** A label can name these directly.',
+  '  return {}\n}\n\n/** A label can name these directly.',
+)
 assert.notEqual(pasteMutation, source, 'probe 2 could not find the quick-paste return')
 const mutatedPaste = await bundleSource(pasteMutation, 'mutated-paste')
 assert.deepEqual(mutatedPaste.parseQuickPasteResults(pasted), {}, 'probe 2 was not caught by the extraction assertion')

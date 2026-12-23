@@ -1,0 +1,65 @@
+name: Bug report
+description: Report something that is broken or behaving unexpectedly.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please remove any personal data, screenshots of account details, or TradingView credentials before posting.
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      description: Shown in the panel footer (for example v1.0.0).
+      placeholder: v1.0.0
+    validations:
+      required: true
+  - type: input
+    id: chrome
+    attributes:
+      label: Chrome version and OS
+      placeholder: Chrome 131 on Windows 11
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Import / Export CSV
+        - Presets
+        - Strategy Tester capture
+        - Dialog quick buttons
+        - Settings / backup
+        - Work With NK
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a TradingView chart and an indicator settings window
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour / error output
+      description: Include any console messages prefixed with `[nkdvs-`.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Indicator vs strategy, panel width, theme, or whether dialog quick buttons were enabled.

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run checks
+        run: npm test
+
+      - name: Build production extension
+        run: npm run build
+
+      - name: Inspect extension sizes
+        run: |
+          du -sh extension extension/brand extension/icons
+          find extension -type f -printf '%8s  %p\n' | sort -nr
+
+      - name: Upload extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nkdvs-tv-settings-snapshot-extension
+          path: extension/

@@ -1,4 +1,4 @@
-import { parseCsv, snapshotFileName, toCsv } from './csv'
+import { parseCsv, snapshotFileName, toCsv } from '../shared/csv'
 import { normalize } from './dom'
 import { InterfaceDriftError, log, setLogPrefix, UserFixableError } from './log'
 import { readSettings } from './read'
@@ -14,7 +14,7 @@ import {
   diffSettings,
   sanitizeDialogShortcuts,
 } from '../snapshot/presets'
-import type { Command, DialogStatus, Reply, ReplyErrorCode, WriteSummary } from '../snapshot/messages'
+import type { Command, DialogStatus, Reply, ReplyErrorCode, WriteSummary } from '../shared/messages'
 
 setLogPrefix('[nkdvs-snapshot]')
 

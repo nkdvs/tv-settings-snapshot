@@ -1,4 +1,4 @@
-import { isLabelWord, labelWords, parseMetricValue, parseRatio } from './metric-value'
+import { isLabelWord, labelWords, parseMetricValue, parseRatio } from '../shared/metric-value'
 import { METRIC_SCOPES } from './selectors'
 
 /** A figure and the label it belongs to. */

@@ -1,6 +1,6 @@
 import { parseCsvRows, type CsvCell } from './csv-rows'
-import { UserFixableError } from './log'
-import type { Setting, SnapshotValue } from './read'
+import { UserFixableError } from '../content/log'
+import type { Setting, SnapshotValue } from './types'
 
 const NAME_COLUMN = 'name'
 const VALUE_COLUMN = 'value'

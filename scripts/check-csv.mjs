@@ -12,7 +12,7 @@ const workspace = await mkdtemp(path.join(tmpdir(), 'nkdvs-csv-'))
 
 try {
   const outfile = path.join(workspace, 'csv.mjs')
-  await build({ entryPoints: [path.join(root, 'src/content/csv.ts')], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'warning' })
+  await build({ entryPoints: [path.join(root, 'src/shared/csv.ts')], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'warning' })
   const { parseCsv, snapshotFileName, toCsv } = await import(pathToFileURL(outfile).href)
 
   const original = [
