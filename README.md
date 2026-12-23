@@ -1,4 +1,4 @@
-# NK - Settings Snapshot For Tradingview
+# NK - Settings Snapshot for TradingView
 
 Save, compare, and restore TradingView indicator and strategy settings from a Chrome side panel.
 Export any open settings window to CSV, fill a window from a CSV or saved preset, and keep a local
@@ -101,7 +101,7 @@ The extension is framework-free TypeScript bundled by esbuild into three IIFE bu
 
 ```
 src/
-├── manifest.json          MV3 manifest (name "NK - Settings Snapshot For Tradingview", Chrome 114+)
+├── manifest.json          MV3 manifest (name "NK - Settings Snapshot for TradingView", Chrome 114+)
 ├── background.ts          Service worker: makes the toolbar icon open the side panel
 ├── shared/                DOM-free code shared by panel, content script and Node checks
 │   ├── messages.ts        Command / Reply contract and shared result types

@@ -1,12 +1,12 @@
 # Chrome Web Store listing draft
 
 Use this as the copy and disclosure checklist for the first public submission of **NK - Settings
-Snapshot For Tradingview**. Verify character limits in the current Chrome Web Store developer
+Snapshot for TradingView**. Verify character limits in the current Chrome Web Store developer
 dashboard before submitting.
 
 ## Store listing
 
-- **Name:** `NK - Settings Snapshot For Tradingview`
+- **Name:** `NK - Settings Snapshot for TradingView`
 - **Short description (max 132 chars):** `Save, compare, and restore TradingView indicator and strategy settings with local presets.`
 - **Category:** Productivity (or Tools if Productivity is unavailable; choose the closest match)
 - **Language:** English

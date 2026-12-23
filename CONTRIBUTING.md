@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve **NK - Settings Snapshot For Tradingview**.
+Thanks for helping improve **NK - Settings Snapshot for TradingView**.
 
 ## Prerequisites
 

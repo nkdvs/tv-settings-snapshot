@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **NK - Settings Snapshot For Tradingview** are documented here.
+All notable changes to **NK - Settings Snapshot for TradingView** are documented here.
 
 ## [1.0.0] — 2026-12-20
 
@@ -43,4 +43,4 @@ Initial public release.
   once on load from the legacy storage keys `nk618:presets` and `nk618:prefs` to `nkdvs:presets`
   and `nkdvs:prefs`; the legacy keys are then removed.
 - Package identity is `nkdvs-tv-settings-snapshot`; repository is `nkdvs/tv-settings-snapshot`; the
-  Chrome display name is `NK - Settings Snapshot For Tradingview`.
+  Chrome display name is `NK - Settings Snapshot for TradingView`.

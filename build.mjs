@@ -1,4 +1,4 @@
-// Builds the NK - Settings Snapshot For Tradingview side-panel extension into extension/.
+// Builds the NK - Settings Snapshot for TradingView side-panel extension into extension/.
 // One entry point per bundle: the chart content script, the service worker and the side panel.
 // Pass --preview (npm run build:verify) to enable the verify/ preview harness in the panel bundle.
 import { build, context } from 'esbuild'

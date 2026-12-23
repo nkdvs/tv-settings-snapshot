@@ -2,7 +2,7 @@
   "name": "nkdvs-tv-settings-snapshot",
   "version": "1.0.0",
   "private": true,
-  "description": "NK - Settings Snapshot For Tradingview — a two-tab Chrome side panel for saving, comparing, and exporting/importing TradingView indicator and strategy settings.",
+  "description": "NK - Settings Snapshot for TradingView — a two-tab Chrome side panel for saving, comparing, and exporting/importing TradingView indicator and strategy settings.",
   "license": "GPL-3.0-or-later",
   "author": "nkdvs",
   "repository": {

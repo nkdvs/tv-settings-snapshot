@@ -1,6 +1,6 @@
 # Privacy
 
-**NK - Settings Snapshot For Tradingview** is a local-only Chrome extension. It does not run a server, does not
+**NK - Settings Snapshot for TradingView** is a local-only Chrome extension. It does not run a server, does not
 make network requests, and does not collect analytics, telemetry, crash reports, or usage data.
 
 ## What the extension stores

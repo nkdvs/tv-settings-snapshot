@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "NK - Settings Snapshot For Tradingview",
-  "short_name": "Settings Snapshot",
+  "name": "NK - Settings Snapshot for TradingView",
+  "short_name": "NK Snapshot",
   "version": "1.0.0",
   "minimum_chrome_version": "114",
-  "description": "Save, compare, and export/import TradingView indicator and strategy settings with local presets and optional Strategy Tester snapshots.",
+  "description": "Save, compare, and export/import TradingView indicator and strategy settings with local presets and Strategy Tester snapshots.",
   "author": "nkdvs",
   "homepage_url": "https://github.com/nkdvs/tv-settings-snapshot",
   "permissions": ["storage", "sidePanel"],
@@ -21,7 +21,7 @@
     "default_path": "sidepanel/sidepanel.html"
   },
   "action": {
-    "default_title": "NK - Settings Snapshot For Tradingview",
+    "default_title": "NK - Settings Snapshot for TradingView",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
