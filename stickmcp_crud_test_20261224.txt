@@ -1,0 +1,3 @@
+StickMCP cross-mount CRUD test
+Date: 2026-12-24
+Purpose: write/read/delete verification
