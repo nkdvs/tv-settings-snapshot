@@ -28,9 +28,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/panel-import-export.png" alt="Import and Export view" width="310" />
+  <img src="docs/assets/panel-import-export.png?v=2" alt="Import and Export view" width="310" />
   &nbsp;
-  <img src="docs/assets/panel-presets-diff.png" alt="Presets with an expanded preset and inline Diff" width="310" />
+  <img src="docs/assets/panel-presets-diff.png?v=2" alt="Presets with an expanded preset and inline Diff" width="310" />
 </p>
 
 ## What You Can Do
@@ -51,7 +51,7 @@
   draft or Telegram. **Copy email & draft** copies the draft if no mail app is configured.
 
 <p align="center">
-  <img src="docs/assets/dialog-quick-buttons.png" alt="Export and Import CSV quick buttons in the TradingView settings dialog footer" width="520" />
+  <img src="docs/assets/dialog-quick-buttons.png?v=2" alt="Export and Import CSV quick buttons in the TradingView settings dialog footer" width="520" />
 </p>
 
 ## Install in 30 Seconds
